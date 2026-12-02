@@ -1,6 +1,4 @@
-﻿using MiniMES_API.Entities;
-
-namespace MiniMES_API.DTOs;
+﻿namespace MiniMES_API.DTOs;
 
 public class DataResponse<T> where T : class
 {

@@ -4,8 +4,7 @@ public class CompanyUserDTO : BaseDTO
 {
     public int CompanyId { get; set; }
     public string LoginId { get; set; } = string.Empty;
-    public string PasswordOrigin { get; set; } = string.Empty;
-    public string PasswordHash { get; set; } = string.Empty;
+
     public string UserName { get; set; } = string.Empty;
     public string? EmployeeNumber { get; set; }
     public string? Department { get; set; }
@@ -21,7 +20,8 @@ public class CompanyUserDTO : BaseDTO
 
 public sealed class CompanyUser_Req : CompanyUserDTO
 {
-
+    public string PasswordOrigin { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
 }
 
 public sealed class CompanyUser_Res : CompanyUserDTO
