@@ -79,13 +79,13 @@ public class AuthenticationService : IAuthenticationService
 
         var item = new AuthResponse
         {
-            authUser = loginUser,
+            User = loginUser,
             TokenValue = token,
             IsAuthenticated = true,
         };
 
-        item.authUser.PasswordOrigin = string.Empty;
-        item.authUser.PasswordHash = string.Empty;
+        item.User.PasswordOrigin = string.Empty;
+        item.User.PasswordHash = string.Empty;
 
         response.Item = item;
         response.IsSuccess = true;
