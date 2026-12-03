@@ -23,9 +23,10 @@ builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.AllowAnyOrigin()   // 모든 도메인 허용 (개발용)
-              .AllowAnyMethod()   // GET, POST 등 모든 메서드 허용
-              .AllowAnyHeader();  // 모든 헤더 허용
+        policy.WithOrigins("https://localhost:5173")
+              .AllowAnyMethod()     // GET, POST 등 모든 메서드 허용
+              .AllowAnyHeader()     // 모든 헤더 허용
+              .AllowCredentials();  // 자격증명이 포함된 CORS 요청 허용
     });
 });
 
@@ -64,8 +65,9 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseCors();
 app.UseHttpsRedirection();
+app.UseRouting();
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 

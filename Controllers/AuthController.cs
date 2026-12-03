@@ -20,19 +20,38 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> Login([FromBody] CompanyUser_Req user)
     {
-        var authentication = await _authenticationService.SetAutentication(user);           
-        if (authentication.Item is null || !authentication.IsSuccess)
+        var result = await _authenticationService.SetAutentication(user);           
+        if (result.Item is null || !result.IsSuccess)
         {
-            return authentication.ResponseCode switch
+            return result.ResponseCode switch
             {
-                401 => Unauthorized(authentication.Message),
-                403 => StatusCode(StatusCodes.Status403Forbidden, authentication.Message),
-                404 => NotFound(authentication.Message),
-                500 => StatusCode(StatusCodes.Status500InternalServerError, new { authentication.Message }),
+                401 => Unauthorized(result.Message),
+                403 => StatusCode(StatusCodes.Status403Forbidden, result.Message),
+                404 => NotFound(result.Message),
+                500 => StatusCode(StatusCodes.Status500InternalServerError, new { result.Message }),
                 _ => StatusCode(StatusCodes.Status400BadRequest)
             };
         }
 
-        return Ok(authentication);
+        var authentication = result.Item;
+        if (string.IsNullOrWhiteSpace(authentication.RefreshToken))
+        {
+            return StatusCode(result.ResponseCode, new { message = result.Message });
+        }
+
+        Response.Cookies.Append("refreshToken", authentication.RefreshToken, new CookieOptions
+        {
+            HttpOnly = true,                                // JS 에서 쿠키에 접근 제한
+            Secure = true,                                  //  HTTPS 연결에서만 쿠키 전송
+            SameSite = SameSiteMode.Lax,                    // 다른 사이트에서 발생한 요청에 쿠키를 보낼지 제어
+            Expires = authentication.RefreshTokenExpiresAt, // 쿠키 만료일
+            Path = "api/auth"                               // 쿠키를 전송할 URL 경로 범위
+        });
+
+        return Ok(new DataResponse<AuthResponse>
+        {
+            Item = authentication.AuthResponse,
+            IsSuccess = true,
+        });
     }
 }

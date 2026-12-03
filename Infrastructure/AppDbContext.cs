@@ -15,6 +15,7 @@ public class AppDbContext : DbContext
     public DbSet<ProductType> ProductTypes => Set<ProductType>();
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<CompanyUser> CompanyUsers => Set<CompanyUser>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,5 +25,6 @@ public class AppDbContext : DbContext
         ProductTypeModelBuilder.SetModelBuilder(modelBuilder);
         CompanyModelBuilder.SetModelBuilder(modelBuilder);
         CompanyUserModelBuilder.SetModelBuilder(modelBuilder);
+        RefreshTokenModelBuilder.SetModelBuilder(modelBuilder);
     }
 }

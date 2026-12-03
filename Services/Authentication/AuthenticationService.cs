@@ -8,88 +8,168 @@ namespace MiniMES_API.Services.Authentication;
 
 public class AuthenticationService : IAuthenticationService
 {
-    private readonly AppDbContext _dbContext;
+	private readonly AppDbContext _dbContext;
+	private readonly TokenService _tokenService;
+	private readonly IPasswordHasher<CompanyUser> _passwordHasher;
+	private readonly IConfiguration _configuration;
 
-    private readonly TokenService _tokenService;
-    private readonly IPasswordHasher<CompanyUser> _passwordHasher;
+	public AuthenticationService(
+		AppDbContext dbContext,
+		TokenService tokenService,
+		IPasswordHasher<CompanyUser> passwordHasher,
+		IConfiguration configuration)
+	{
+		_dbContext = dbContext;
+		_tokenService = tokenService;
+		_passwordHasher = passwordHasher;
+		_configuration = configuration;
+	}
 
-    public AuthenticationService(AppDbContext dbContext, TokenService tokenService, IPasswordHasher<CompanyUser> passwordHasher)
-    {
-        _dbContext = dbContext;
-        _tokenService = tokenService;
-        _passwordHasher = passwordHasher;
-    }
+	public async Task<DataResponse<AuthResult>> SetAutentication(CompanyUser_Req request)
+	{
+		var response = new DataResponse<AuthResult>
+		{
+			IsSuccess = false
+		};
 
-    public async Task<DataResponse<AuthResponse>> SetAutentication(CompanyUser_Req request)
-    {
-        var response = new DataResponse<AuthResponse>() { IsSuccess = false };
+		var user = request.ToEntity<CompanyUser>();
 
-        var user = request.ToEntity<CompanyUser>();
-        if (user is null)
-        {
-            response.Message = "로그인 중 오류가 발생했습니다.";
-            response.ResponseCode = 500;
+		if (user is null)
+		{
+			response.Message = "로그인 중 오류가 발생했습니다.";
+			response.ResponseCode = 500;
+			return response;
+		}
 
-            return response;
-        }
+		var loginUser = await _dbContext.CompanyUsers
+			.SingleOrDefaultAsync(c => c.LoginId == user.LoginId);
 
-        var loginUser = await _dbContext.CompanyUsers.SingleOrDefaultAsync(c => c.LoginId == user.LoginId);
-        if (loginUser is null)
-        {
-            response.Message = "해당하는 사용자를 찾을 수 없습니다.";
-            response.ResponseCode = 404;
+		if (loginUser is null)
+		{
+			response.Message = "해당하는 사용자를 찾을 수 없습니다.";
+			response.ResponseCode = 404;
+			return response;
+		}
 
-            return response;
-        }
+		var validatePassword = _passwordHasher.VerifyHashedPassword(
+			loginUser,
+			loginUser.PasswordHash,
+			user.PasswordOrigin
+		);
 
-        var validatePassword = _passwordHasher.VerifyHashedPassword(user, loginUser.PasswordHash, user.PasswordOrigin);
-        if (validatePassword == PasswordVerificationResult.Failed)
-        {
-            response.Message = "아이디 또는 비밀번호가 올바르지 않습니다.";
-            response.ResponseCode = 401;
+		if (validatePassword == PasswordVerificationResult.Failed)
+		{
+			response.Message = "아이디 또는 비밀번호가 올바르지 않습니다.";
+			response.ResponseCode = 401;
+			return response;
+		}
 
-            return response;
-        }
+		if (!loginUser.IsActive)
+		{
+			response.Message = "비활성화된 사용자입니다.";
+			response.ResponseCode = 403;
+			return response;
+		}
 
-        if (!loginUser.IsActive)
-        {
-            response.Message = "비활성화된 사용자입니다.";
-            response.ResponseCode = 403;
+		if (validatePassword == PasswordVerificationResult.SuccessRehashNeeded)
+		{
+			loginUser.PasswordHash = _passwordHasher.HashPassword(
+				loginUser,
+				user.PasswordOrigin
+			);
+		}
 
-            return response;
-        }
+		loginUser.LastLoginAt = DateTime.UtcNow;
 
-        if (validatePassword == PasswordVerificationResult.SuccessRehashNeeded)
-        {
-            loginUser.PasswordHash = _passwordHasher.HashPassword(loginUser, user.PasswordOrigin);
-        }
+		var accessToken = _tokenService.CreateAccessToken(loginUser);
 
-        loginUser.LastLoginAt = DateTime.UtcNow;
+		if (string.IsNullOrWhiteSpace(accessToken))
+		{
+			response.Message = "Access Token 생성 중 오류가 발생했습니다.";
+			response.ResponseCode = 500;
+			return response;
+		}
 
-        await _dbContext.SaveChangesAsync();
+		var refreshTokenResult = await SetRefreshToken(loginUser);
 
-        var token = _tokenService.CreateAccessToken(loginUser);
-        if (string.IsNullOrWhiteSpace(token))
-        {
-            response.Message = "토큰 생성중 오류가 발생했습니다.";
-            response.ResponseCode = 500;
-            
-            return response;
-        }
+		if (!refreshTokenResult.IsSuccess || refreshTokenResult.Item is null)
+		{
+			response.Message = refreshTokenResult.Message;
+			response.ResponseCode = refreshTokenResult.ResponseCode;
+			return response;
+		}
 
-        var item = new AuthResponse
-        {
-            User = loginUser,
-            TokenValue = token,
-            IsAuthenticated = true,
-        };
+		// 민감한 사용자 정보 응답 제외
+		loginUser.PasswordHash = string.Empty;
+		loginUser.PasswordOrigin = string.Empty;
 
-        item.User.PasswordOrigin = string.Empty;
-        item.User.PasswordHash = string.Empty;
+		var authResponse = new AuthResponse
+		{
+			User = loginUser,
+			AccessToken = accessToken,
+			IsAuthenticated = true
+		};
 
-        response.Item = item;
-        response.IsSuccess = true;
+		response.Item = new AuthResult
+		{
+			AuthResponse = authResponse,
+			RefreshToken = refreshTokenResult.Item.RefreshToken,
+			RefreshTokenExpiresAt = refreshTokenResult.Item.RefreshTokenExpiresAt
+		};
 
-        return response;
-    }
+		response.IsSuccess = true;
+		response.ResponseCode = 200;
+
+		return response;
+	}
+
+	private async Task<DataResponse<AuthResult>> SetRefreshToken(CompanyUser user)
+	{
+		var result = new DataResponse<AuthResult>
+		{
+			IsSuccess = false
+		};
+
+		var refreshTokenDays = _configuration.GetValue<int?>("Jwt:RefreshTokenDays") ?? 7;
+
+		if (refreshTokenDays <= 0)
+		{
+			result.Message = "Refresh Token 만료 기간 설정이 올바르지 않습니다.";
+			result.ResponseCode = 500;
+			return result;
+		}
+
+		var refreshToken = _tokenService.CreateRefreshToken();
+
+		if (string.IsNullOrWhiteSpace(refreshToken))
+		{
+			result.Message = "Refresh Token 생성 중 오류가 발생했습니다.";
+			result.ResponseCode = 500;
+			return result;
+		}
+
+		var now = DateTimeOffset.UtcNow;
+
+		var refreshTokenEntity = new RefreshToken
+		{
+			CompanyUserId = user.CompanyUserId,
+			TokenHash = _tokenService.HashRefreshToken(refreshToken),
+			CreatedAt = now,
+			ExpiresAt = now.AddDays(refreshTokenDays)
+		};
+
+		_dbContext.RefreshTokens.Add(refreshTokenEntity);
+
+		await _dbContext.SaveChangesAsync();
+
+		result.Item = new AuthResult
+		{
+			RefreshToken = refreshToken,
+			RefreshTokenExpiresAt = refreshTokenEntity.ExpiresAt
+		};
+		result.IsSuccess = true;
+		result.ResponseCode = 200;
+
+		return result;
+	}
 }
