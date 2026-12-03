@@ -33,6 +33,6 @@ public class AuthController : ControllerBase
             };
         }
 
-        return Ok(authentication.Item);
+        return Ok(authentication);
     }
 }
