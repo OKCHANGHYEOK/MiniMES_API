@@ -13,6 +13,7 @@ public class AppDbContext : DbContext
 
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductType> ProductTypes => Set<ProductType>();
+    public DbSet<CommonCode> CommonCodes => Set<CommonCode>();
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<CompanyUser> CompanyUsers => Set<CompanyUser>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -23,6 +24,7 @@ public class AppDbContext : DbContext
 
         ProductModelBuilder.SetModelBuilder(modelBuilder);
         ProductTypeModelBuilder.SetModelBuilder(modelBuilder);
+        CommonCodeModelBuilder.SetModelBuilder(modelBuilder);
         CompanyModelBuilder.SetModelBuilder(modelBuilder);
         CompanyUserModelBuilder.SetModelBuilder(modelBuilder);
         RefreshTokenModelBuilder.SetModelBuilder(modelBuilder);
