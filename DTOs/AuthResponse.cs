@@ -12,12 +12,5 @@ public sealed class AuthResponse
 public sealed class AuthResult
 {
     public AuthResponse AuthResponse { get; set; } = default!;
-    public string? RefreshToken { get; set; }
-    public DateTimeOffset? RefreshTokenExpiresAt { get; set; }
-
-    public void ClearRefreshTokens()
-    {
-        this.RefreshToken = null;
-        this.RefreshTokenExpiresAt = null;
-    }
+    public RefreshToken? RefreshToken { get; set; }
 }

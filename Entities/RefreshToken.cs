@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace MiniMES_API.Entities;
 
@@ -9,6 +11,10 @@ public class RefreshToken : BaseEntity
 
     [MaxLength(64)]
     public string TokenHash { get; set; } = string.Empty;
+
+    [NotMapped]
+    [JsonIgnore]
+    public string? Token { get; set; }
 
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

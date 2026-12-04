@@ -9,13 +9,13 @@ namespace MiniMES_API.Services.Authentication;
 public class AuthenticationService : IAuthenticationService
 {
 	private readonly AppDbContext _dbContext;
-	private readonly TokenService _tokenService;
-	private readonly IPasswordHasher<CompanyUser> _passwordHasher;
+	private readonly ITokenService _tokenService;
+    private readonly IPasswordHasher<CompanyUser> _passwordHasher;
 	private readonly IConfiguration _configuration;
 
 	public AuthenticationService(
 		AppDbContext dbContext,
-		TokenService tokenService,
+        ITokenService tokenService,
 		IPasswordHasher<CompanyUser> passwordHasher,
 		IConfiguration configuration)
 	{
@@ -25,7 +25,7 @@ public class AuthenticationService : IAuthenticationService
 		_configuration = configuration;
 	}
 
-	public async Task<DataResponse<AuthResult>> SetAutentication(CompanyUser_Req request)
+    public async Task<DataResponse<AuthResult>> SetAutentication(CompanyUser_Req request)
 	{
 		var response = new DataResponse<AuthResult>
 		{
@@ -41,8 +41,7 @@ public class AuthenticationService : IAuthenticationService
 			return response;
 		}
 
-		var loginUser = await _dbContext.CompanyUsers
-			.SingleOrDefaultAsync(c => c.LoginId == user.LoginId);
+		var loginUser = await _dbContext.CompanyUsers.SingleOrDefaultAsync(c => c.LoginId == user.LoginId);
 
 		if (loginUser is null)
 		{
@@ -90,7 +89,7 @@ public class AuthenticationService : IAuthenticationService
 			return response;
 		}
 
-		var refreshTokenResult = await SetRefreshToken(loginUser);
+		var refreshTokenResult = await _tokenService.SetRefreshToken(loginUser);
 
 		if (!refreshTokenResult.IsSuccess || refreshTokenResult.Item is null)
 		{
@@ -113,8 +112,7 @@ public class AuthenticationService : IAuthenticationService
 		response.Item = new AuthResult
 		{
 			AuthResponse = authResponse,
-			RefreshToken = refreshTokenResult.Item.RefreshToken,
-			RefreshTokenExpiresAt = refreshTokenResult.Item.RefreshTokenExpiresAt
+			RefreshToken = refreshTokenResult.Item.RefreshToken
 		};
 
 		response.IsSuccess = true;
@@ -123,53 +121,91 @@ public class AuthenticationService : IAuthenticationService
 		return response;
 	}
 
-	private async Task<DataResponse<AuthResult>> SetRefreshToken(CompanyUser user)
-	{
-		var result = new DataResponse<AuthResult>
-		{
-			IsSuccess = false
-		};
+    public async Task<DataResponse<AuthResult>> Refresh(string refreshToken)
+    {
+        var response = new DataResponse<AuthResult>
+        {
+            IsSuccess = false
+        };
 
-		var refreshTokenDays = _configuration.GetValue<int?>("Jwt:RefreshTokenDays") ?? 7;
-
-		if (refreshTokenDays <= 0)
+		var tokenHash = TokenService.HashRefreshToken(refreshToken);
+		var oldRefreshToken = await _dbContext.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == tokenHash);
+		if (oldRefreshToken is null)
 		{
-			result.Message = "Refresh Token 만료 기간 설정이 올바르지 않습니다.";
-			result.ResponseCode = 500;
-			return result;
+			response.Message = "RefreshToken 이 올바르지 않습니다.";
+			response.ResponseCode = 400;
+
+			return response;
+		}
+		else if (oldRefreshToken.ExpiresAt <= DateTime.UtcNow)
+		{
+			response.Message = "RefreshToken 이 만료되었습니다. 다시 로그인 해주세요.";
+			response.ResponseCode = 401;
+
+			return response;
 		}
 
-		var refreshToken = _tokenService.CreateRefreshToken();
-
-		if (string.IsNullOrWhiteSpace(refreshToken))
+		var loginUser = await _dbContext.CompanyUsers.FirstOrDefaultAsync(x => x.CompanyUserId == oldRefreshToken.CompanyUserId);
+		if (loginUser is null || !loginUser.IsActive)
 		{
-			result.Message = "Refresh Token 생성 중 오류가 발생했습니다.";
-			result.ResponseCode = 500;
-			return result;
+			response.Message = "존재하지 않거나 탈퇴된 회원입니다.";
+			response.ResponseCode = 401;
+
+			return response;
 		}
 
-		var now = DateTimeOffset.UtcNow;
+        var accessToken = _tokenService.CreateAccessToken(loginUser);
 
-		var refreshTokenEntity = new RefreshToken
+        if (string.IsNullOrWhiteSpace(accessToken))
+        {
+            response.Message = "Access Token 생성 중 오류가 발생했습니다.";
+            response.ResponseCode = 500;
+            return response;
+        }
+
+        var result = await _tokenService.SetRefreshToken(loginUser);
+
+        if (!result.IsSuccess || result.Item is null)
+        {
+            response.Message = result.Message;
+            response.ResponseCode = result.ResponseCode;
+            return response;
+        }
+
+		var newRefreshToken = result.Item.RefreshToken;
+		if (newRefreshToken is null)
 		{
-			CompanyUserId = user.CompanyUserId,
-			TokenHash = _tokenService.HashRefreshToken(refreshToken),
-			CreatedAt = now,
-			ExpiresAt = now.AddDays(refreshTokenDays)
-		};
+			response.Message = "RefreshToken 발급 중 오류가 발생했습니다.";
+			response.ResponseCode = 500;
+			return response;
+		}
 
-		_dbContext.RefreshTokens.Add(refreshTokenEntity);
+		// 기존 RefreshToken 업데이트
+		oldRefreshToken.RevokedAt = DateTime.UtcNow;
+		oldRefreshToken.ReplacedByTokenId = newRefreshToken.RefreshTokenId;
 
 		await _dbContext.SaveChangesAsync();
 
-		result.Item = new AuthResult
-		{
-			RefreshToken = refreshToken,
-			RefreshTokenExpiresAt = refreshTokenEntity.ExpiresAt
-		};
-		result.IsSuccess = true;
-		result.ResponseCode = 200;
+		// 민감한 사용자 정보 응답 제외
+		loginUser.PasswordHash = string.Empty;
+        loginUser.PasswordOrigin = string.Empty;
 
-		return result;
-	}
+        var authResponse = new AuthResponse
+        {
+            User = loginUser,
+            AccessToken = accessToken,
+            IsAuthenticated = true
+        };
+
+        response.Item = new AuthResult
+        {
+			AuthResponse = authResponse,
+			RefreshToken = result.Item.RefreshToken
+        };
+
+        response.IsSuccess = true;
+		response.ResponseCode = 200;
+
+		return response;
+    }
 }

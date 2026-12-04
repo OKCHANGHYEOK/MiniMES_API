@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using MiniMES_API.DTOs;
 using MiniMES_API.Services.Authentication;
@@ -10,10 +11,12 @@ namespace MiniMES_API.Controllers;
 public class AuthController : ControllerBase
 {
     private IAuthenticationService _authenticationService;
-        
-    public AuthController(IAuthenticationService authenticationService)
+    private ITokenService _tokenService;
+    
+    public AuthController(IAuthenticationService authenticationService, ITokenService tokenService)
     {
         _authenticationService = authenticationService;
+        _tokenService = tokenService;
     }
 
     [HttpPost("login")]
@@ -34,17 +37,76 @@ public class AuthController : ControllerBase
         }
 
         var authentication = result.Item;
-        if (string.IsNullOrWhiteSpace(authentication.RefreshToken))
+        if (authentication.RefreshToken is null || string.IsNullOrWhiteSpace(authentication.RefreshToken.Token))
         {
             return StatusCode(result.ResponseCode, new { message = result.Message });
         }
 
-        Response.Cookies.Append("refreshToken", authentication.RefreshToken, new CookieOptions
+        Response.Cookies.Append("refreshToken", authentication.RefreshToken.Token, new CookieOptions
         {
             HttpOnly = true,                                // JS 에서 쿠키에 접근 제한
             Secure = true,                                  //  HTTPS 연결에서만 쿠키 전송
             SameSite = SameSiteMode.Lax,                    // 다른 사이트에서 발생한 요청에 쿠키를 보낼지 제어
-            Expires = authentication.RefreshTokenExpiresAt, // 쿠키 만료일
+            Expires = authentication.RefreshToken.ExpiresAt, // 쿠키 만료일
+            Path = "api/auth"                               // 쿠키를 전송할 URL 경로 범위
+        });
+
+        return Ok(new DataResponse<AuthResponse>
+        {
+            Item = authentication.AuthResponse,
+            IsSuccess = true,
+        });
+    }
+
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Logout()
+    {
+        var refreshToken = Request.Cookies["refreshToken"];
+        if (!string.IsNullOrWhiteSpace(refreshToken))
+        {
+            await _tokenService.DiscardRefreshToken(refreshToken);
+        }
+
+        Response.Cookies.Delete("refreshToken", new CookieOptions
+        {
+            HttpOnly = true,                                // JS 에서 쿠키에 접근 제한
+            Secure = true,
+            SameSite = SameSiteMode.None,
+            Path = "/"
+        });
+
+        return Ok();
+    }
+
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Refresh()
+    {
+        var refreshToken = Request.Cookies["refreshToken"];
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return BadRequest();
+        }
+
+        var refreshResult = await _authenticationService.Refresh(refreshToken);
+        if (refreshResult is null || refreshResult.Item is null)
+        {
+            return StatusCode(StatusCodes.Status500InternalServerError);
+        }
+
+        var authentication = refreshResult.Item;
+        if (authentication.RefreshToken is null || string.IsNullOrWhiteSpace(authentication.RefreshToken.Token))
+        {
+            return StatusCode(refreshResult.ResponseCode, new { message = refreshResult.Message });
+        }
+
+        Response.Cookies.Append("refreshToken", authentication.RefreshToken.Token, new CookieOptions
+        {
+            HttpOnly = true,                                // JS 에서 쿠키에 접근 제한
+            Secure = true,                                  //  HTTPS 연결에서만 쿠키 전송
+            SameSite = SameSiteMode.Lax,                    // 다른 사이트에서 발생한 요청에 쿠키를 보낼지 제어
+            Expires = authentication.RefreshToken.ExpiresAt, // 쿠키 만료일
             Path = "api/auth"                               // 쿠키를 전송할 URL 경로 범위
         });
 

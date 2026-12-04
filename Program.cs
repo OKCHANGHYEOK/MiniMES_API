@@ -34,7 +34,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
                                             options.UseNpgsql(connectionString)
                                                    .UseSnakeCaseNamingConvention());
 
-builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<ITokenService, TokenService>();
 
 builder.Services.AddScoped<IAuthenticationService, AuthenticationService>();
 builder.Services.AddScoped<IAuthenticatedUserService, AuthenticatedUserService>();

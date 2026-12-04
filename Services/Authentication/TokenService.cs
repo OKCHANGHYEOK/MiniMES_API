@@ -1,19 +1,24 @@
-﻿using Microsoft.IdentityModel.Tokens;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using MiniMES_API.DTOs;
 using MiniMES_API.Entities;
+using MiniMES_API.Infrastructure;
 using System.IdentityModel.Tokens.Jwt;
-using System.Security.Cryptography;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace MiniMES_API.Services.Authentication;
 
-public class TokenService
+public sealed class TokenService : ITokenService
 {
     private readonly IConfiguration _configuration;
+    private readonly AppDbContext _dbContext;
 
-    public TokenService(IConfiguration configuration)
+    public TokenService(IConfiguration configuration, AppDbContext dbContext)
     {
         _configuration = configuration;
+        _dbContext = dbContext;
     }
 
     public string CreateAccessToken(CompanyUser user)
@@ -38,16 +43,82 @@ public class TokenService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    public string CreateRefreshToken()
+    public async Task<DataResponse<AuthResult>> SetRefreshToken(CompanyUser user)
+    {
+        var result = new DataResponse<AuthResult>
+        {
+            IsSuccess = false
+        };
+
+        var refreshTokenDays = _configuration.GetValue<int?>("Jwt:RefreshTokenDays") ?? 7;
+
+        if (refreshTokenDays <= 0)
+        {
+            result.Message = "Refresh Token 만료 기간 설정이 올바르지 않습니다.";
+            result.ResponseCode = 500;
+            return result;
+        }
+
+        var refreshToken = CreateRefreshToken();
+
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            result.Message = "Refresh Token 생성 중 오류가 발생했습니다.";
+            result.ResponseCode = 500;
+            return result;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+
+        var refreshTokenEntity = new RefreshToken
+        {
+            CompanyUserId = user.CompanyUserId,
+            TokenHash = HashRefreshToken(refreshToken),
+            CreatedAt = now,
+            ExpiresAt = now.AddDays(refreshTokenDays)
+        };
+
+        _dbContext.RefreshTokens.Add(refreshTokenEntity);
+
+        await _dbContext.SaveChangesAsync();
+
+        result.Item = new AuthResult
+        {
+            RefreshToken = refreshTokenEntity
+        };
+
+        refreshTokenEntity.Token = refreshToken;
+
+        result.IsSuccess = true;
+        result.ResponseCode = 200;
+
+        return result;
+    }
+
+
+    public async Task DiscardRefreshToken(string refreshToken)
+    {
+        var tokenHash = HashRefreshToken(refreshToken);
+
+        var savedToken = await _dbContext.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == tokenHash);
+        if (savedToken != null && savedToken.RevokedAt == null)
+        {
+            savedToken.RevokedAt = DateTime.UtcNow;
+
+            await _dbContext.SaveChangesAsync();
+        }
+    }
+
+    public static string HashRefreshToken(string refreshToken)
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
+    }
+
+    private static string CreateRefreshToken()
     {
         return Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
             .Replace('+', '-')
             .Replace('/', '_')
             .TrimEnd('=');
-    }
-
-    public string HashRefreshToken(string refreshToken)
-    {
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
     }
 }
