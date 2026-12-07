@@ -9,6 +9,7 @@ public class CompanyUserDTO : BaseDTO
     public string? EmployeeNumber { get; set; }
     public string? Department { get; set; }
     public string? Position { get; set; }
+    public string? RoleCode { get; set; }
     public string? JobTitle { get; set; }
     public string? PhoneNumber { get; set; }
     public string? Email { get; set; }

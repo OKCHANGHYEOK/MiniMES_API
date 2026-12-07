@@ -17,6 +17,7 @@ public class CompanyUser : BaseEntity
     // 소속 및 직무 정보
     public string? Department { get; set; }
     public string? Position { get; set; }
+    public string? RoleCode { get; set; }
     public string? JobTitle { get; set; }
 
     // 연락처 정보
