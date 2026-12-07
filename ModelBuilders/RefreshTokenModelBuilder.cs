@@ -25,6 +25,9 @@ public class RefreshTokenModelBuilder : IEntityModelBuilder
             entity.Property(refreshToken => refreshToken.CreatedAt)
                   .HasDefaultValueSql("CURRENT_TIMESTAMP")
                   .IsRequired();
+            entity.Property(refreshToken => refreshToken.IsPersistent)
+                  .HasDefaultValue(false)
+                  .IsRequired();
 
             entity.HasIndex(refreshToken => refreshToken.TokenHash)
                   .IsUnique();

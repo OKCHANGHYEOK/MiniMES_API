@@ -20,6 +20,7 @@ public class RefreshToken : BaseEntity
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
     public int? ReplacedByTokenId { get; set; }
+    public bool IsPersistent { get; set; }
 
     public CompanyUser CompanyUser { get; set; } = null!;
     public RefreshToken? ReplacedByToken { get; set; }

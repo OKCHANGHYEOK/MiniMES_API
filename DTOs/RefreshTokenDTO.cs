@@ -8,6 +8,7 @@ public class RefreshTokenDTO : BaseDTO
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
     public int? ReplacedByTokenId { get; set; }
+    public bool IsPersistent { get; set; }
 }
 
 public sealed class RefreshToken_Req : RefreshTokenDTO

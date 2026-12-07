@@ -42,14 +42,21 @@ public class AuthController : ControllerBase
             return StatusCode(result.ResponseCode, new { message = result.Message });
         }
 
-        Response.Cookies.Append("refreshToken", authentication.RefreshToken.Token, new CookieOptions
+        var cookieOptions = new CookieOptions
         {
             HttpOnly = true,                                // JS 에서 쿠키에 접근 제한
             Secure = true,                                  //  HTTPS 연결에서만 쿠키 전송
             SameSite = SameSiteMode.Lax,                    // 다른 사이트에서 발생한 요청에 쿠키를 보낼지 제어
-            Expires = authentication.RefreshToken.ExpiresAt, // 쿠키 만료일
-            Path = "api/auth"                               // 쿠키를 전송할 URL 경로 범위
-        });
+            Path = "/api/auth"                               // 쿠키를 전송할 URL 경로 범위
+        };
+
+        // 자동 로그인 여부에 따른 만료 설정
+        if (authentication.RefreshToken.IsPersistent)
+        {
+            cookieOptions.Expires = authentication.RefreshToken.ExpiresAt; // 쿠키 만료일
+        }
+
+        Response.Cookies.Append("refreshToken", authentication.RefreshToken.Token, cookieOptions);
 
         return Ok(new DataResponse<AuthResponse>
         {
@@ -73,7 +80,7 @@ public class AuthController : ControllerBase
             HttpOnly = true,                                // JS 에서 쿠키에 접근 제한
             Secure = true,
             SameSite = SameSiteMode.None,
-            Path = "/"
+            Path = "/api/auth"
         });
 
         return Ok();
@@ -101,14 +108,20 @@ public class AuthController : ControllerBase
             return StatusCode(refreshResult.ResponseCode, new { message = refreshResult.Message });
         }
 
-        Response.Cookies.Append("refreshToken", authentication.RefreshToken.Token, new CookieOptions
+        var cookieOptions = new CookieOptions
         {
             HttpOnly = true,                                // JS 에서 쿠키에 접근 제한
             Secure = true,                                  //  HTTPS 연결에서만 쿠키 전송
             SameSite = SameSiteMode.Lax,                    // 다른 사이트에서 발생한 요청에 쿠키를 보낼지 제어
-            Expires = authentication.RefreshToken.ExpiresAt, // 쿠키 만료일
-            Path = "api/auth"                               // 쿠키를 전송할 URL 경로 범위
-        });
+            Path = "/api/auth"                               // 쿠키를 전송할 URL 경로 범위
+        };
+
+        if (authentication.RefreshToken.IsPersistent)
+        {
+            cookieOptions.Expires = authentication.RefreshToken.ExpiresAt; // 쿠키 만료일
+        }
+
+        Response.Cookies.Append("refreshToken", authentication.RefreshToken.Token, cookieOptions);
 
         return Ok(new DataResponse<AuthResponse>
         {

@@ -43,7 +43,7 @@ public sealed class TokenService : ITokenService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 
-    public async Task<DataResponse<AuthResult>> SetRefreshToken(CompanyUser user)
+    public async Task<DataResponse<AuthResult>> SetRefreshToken(CompanyUser user, bool isPersistent = false)
     {
         var result = new DataResponse<AuthResult>
         {
@@ -75,7 +75,8 @@ public sealed class TokenService : ITokenService
             CompanyUserId = user.CompanyUserId,
             TokenHash = HashRefreshToken(refreshToken),
             CreatedAt = now,
-            ExpiresAt = now.AddDays(refreshTokenDays)
+            ExpiresAt = now.AddDays(refreshTokenDays),
+            IsPersistent = isPersistent
         };
 
         _dbContext.RefreshTokens.Add(refreshTokenEntity);

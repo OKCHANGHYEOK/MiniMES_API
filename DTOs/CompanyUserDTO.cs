@@ -22,6 +22,7 @@ public sealed class CompanyUser_Req : CompanyUserDTO
 {
     public string PasswordOrigin { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
+    public bool AutoLogin { get; set; } 
 }
 
 public sealed class CompanyUser_Res : CompanyUserDTO

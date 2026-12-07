@@ -11,18 +11,14 @@ public class AuthenticationService : IAuthenticationService
 	private readonly AppDbContext _dbContext;
 	private readonly ITokenService _tokenService;
     private readonly IPasswordHasher<CompanyUser> _passwordHasher;
-	private readonly IConfiguration _configuration;
 
-	public AuthenticationService(
-		AppDbContext dbContext,
-        ITokenService tokenService,
-		IPasswordHasher<CompanyUser> passwordHasher,
-		IConfiguration configuration)
+	public AuthenticationService(AppDbContext dbContext,
+								 ITokenService tokenService,
+								 IPasswordHasher<CompanyUser> passwordHasher)
 	{
 		_dbContext = dbContext;
 		_tokenService = tokenService;
 		_passwordHasher = passwordHasher;
-		_configuration = configuration;
 	}
 
     public async Task<DataResponse<AuthResult>> SetAutentication(CompanyUser_Req request)
@@ -89,7 +85,7 @@ public class AuthenticationService : IAuthenticationService
 			return response;
 		}
 
-		var refreshTokenResult = await _tokenService.SetRefreshToken(loginUser);
+		var refreshTokenResult = await _tokenService.SetRefreshToken(loginUser, request.AutoLogin);
 
 		if (!refreshTokenResult.IsSuccess || refreshTokenResult.Item is null)
 		{
@@ -129,10 +125,10 @@ public class AuthenticationService : IAuthenticationService
         };
 
 		var tokenHash = TokenService.HashRefreshToken(refreshToken);
-		var oldRefreshToken = await _dbContext.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == tokenHash);
+		var oldRefreshToken = await _dbContext.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == tokenHash && x.RevokedAt == null);
 		if (oldRefreshToken is null)
 		{
-			response.Message = "RefreshToken 이 올바르지 않습니다.";
+			response.Message = "RefreshToken 이 유효하지 않습니다.";
 			response.ResponseCode = 400;
 
 			return response;
@@ -163,7 +159,7 @@ public class AuthenticationService : IAuthenticationService
             return response;
         }
 
-        var result = await _tokenService.SetRefreshToken(loginUser);
+		var result = await _tokenService.SetRefreshToken(loginUser, oldRefreshToken.IsPersistent);
 
         if (!result.IsSuccess || result.Item is null)
         {
