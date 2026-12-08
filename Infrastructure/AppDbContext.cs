@@ -17,6 +17,7 @@ public class AppDbContext : DbContext
     public DbSet<Company> Companies => Set<Company>();
     public DbSet<CompanyUser> CompanyUsers => Set<CompanyUser>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Process> Processes => Set<Process>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,5 +29,6 @@ public class AppDbContext : DbContext
         CompanyModelBuilder.SetModelBuilder(modelBuilder);
         CompanyUserModelBuilder.SetModelBuilder(modelBuilder);
         RefreshTokenModelBuilder.SetModelBuilder(modelBuilder);
+        ProcessModelBuilder.SetModelBuilder(modelBuilder);
     }
 }
