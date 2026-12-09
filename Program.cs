@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using MiniMES_API.Entities;
 using MiniMES_API.Infrastructure;
+using MiniMES_API.Middleware;
 using MiniMES_API.Services.Authentication;
 using MiniMES_API.Services.Domain;
 using System.Text;
@@ -55,6 +56,8 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+app.UseMiddleware<GlobalExceptionMiddleware>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

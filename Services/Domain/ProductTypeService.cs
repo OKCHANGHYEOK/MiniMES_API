@@ -3,6 +3,8 @@ using MiniMES_API.Common;
 using MiniMES_API.DTOs;
 using MiniMES_API.Entities;
 using MiniMES_API.Infrastructure;
+using MiniMES_API.Middleware;
+using Npgsql;
 
 namespace MiniMES_API.Services.Domain;
 
@@ -89,8 +91,29 @@ public sealed class ProductTypeService : IProductTypeService
 
         _dbContext.ProductTypes.Remove(delItem);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException e)
+        {
+            HandleDbUpdateException(e);
+        }
 
         return DataResponse<ProductType_Res>.Success(message: "상품 유형이 삭제되었습니다.");
+    }
+
+    private void HandleDbUpdateException(DbUpdateException e)
+    {
+        if (e.InnerException is PostgresException postgresException)
+        {
+            var message = postgresException.SqlState switch
+            {
+                PostgresErrorCodes.ForeignKeyViolation => "연결된 제품이 존재하는 제품 유형은 삭제할 수 없습니다.",
+                _ => "알 수 없는 오류가 발생했습니다."
+            };
+
+            throw new ApiException<ProductType>(StatusCodes.Status409Conflict, message);
+        }
     }
 }
