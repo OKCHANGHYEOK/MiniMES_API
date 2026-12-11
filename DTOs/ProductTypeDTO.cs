@@ -4,7 +4,7 @@ public class ProductTypeDTO : BaseDTO
 {
     public string ProductTypeCode { get; set; } = string.Empty;
     public string ProductTypeName { get; set; } = string.Empty;
-    public string ProductTypeDescription { get; set; } = string.Empty;
+    public string ProductTypeDescription { get; set; }  = string.Empty;
     public bool IsActive { get; set; }
 }
 

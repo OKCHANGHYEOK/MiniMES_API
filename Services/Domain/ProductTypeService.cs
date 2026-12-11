@@ -1,9 +1,11 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MiniMES_API.Common;
 using MiniMES_API.DTOs;
 using MiniMES_API.Entities;
 using MiniMES_API.Infrastructure;
 using MiniMES_API.Middleware;
+using MiniMES_API.Services.Authentication;
 using Npgsql;
 
 namespace MiniMES_API.Services.Domain;
@@ -11,10 +13,22 @@ namespace MiniMES_API.Services.Domain;
 public sealed class ProductTypeService : IProductTypeService
 {
     private readonly AppDbContext _dbContext;
+    private readonly IAuthenticatedUserService _authenticatedUserService;
 
-    public ProductTypeService(AppDbContext dbContext)
+    private string changed_by
+    {
+        get
+        {
+            return _authenticatedUserService.GetUser()?.UserName ?? "system";
+        }
+    }
+
+    public ProductTypeService(
+        AppDbContext dbContext,
+        IAuthenticatedUserService authenticatedUserService)
     {
         _dbContext = dbContext;
+        _authenticatedUserService = authenticatedUserService;
     }
 
     public async Task<DataResponse<ProductType_Res>> GetProductTypesAsync(ProductType_Req request, CancellationToken cancellationToken = default)
@@ -59,61 +73,135 @@ public sealed class ProductTypeService : IProductTypeService
             return DataResponse<ProductType_Res>.Failure(400, "상품 유형 정보를 생성할 수 없습니다.");
         }
 
-        var query = await _dbContext.ProductTypes.AddAsync(item, cancellationToken);
+        try
+        {
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            await _dbContext.ProductTypes.AddAsync(item, cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            var history = new ProductTypeChangeHistory
+            {
+                ProductTypeId = item.ProductTypeId,
+                ChangeType = "created",
+                ChangedBy = changed_by,
+                ChangedAt = DateTimeOffset.UtcNow,
+                AfterData = JsonSerializer.SerializeToDocument(item)
+            };
+
+            await _dbContext.ProductTypeChangeHistories.AddAsync(history, cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException e)
+        {
+            HandleDbUpdateException(e, SaveMode.Insert);
+        }
 
         return DataResponse<ProductType_Res>.Success(item.ToResponse<ProductType_Res>(), responseCode: 201, message: "상품 유형이 생성되었습니다.");
     }
 
     public async Task<DataResponse<ProductType_Res>> UpdateAsync(int productTypeId, ProductType_Req request, CancellationToken cancellationToken = default)
     {
-        var oldItem = await _dbContext.ProductTypes.SingleOrDefaultAsync(x => x.ProductTypeId == productTypeId, cancellationToken);
-        if (oldItem is null)
-            return DataResponse<ProductType_Res>.Failure(404, "상품 유형을 찾을 수 없습니다.");
-
         var newItem = request.ToEntity<ProductType>();
         if (newItem is null)
             return DataResponse<ProductType_Res>.Failure(400, "상품 유형 정보를 수정할 수 없습니다.");
 
-        EntityMapper.Map(oldItem, newItem);
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var oldItem = await _dbContext.ProductTypes.SingleOrDefaultAsync(x => x.ProductTypeId == productTypeId, cancellationToken);
+        if (oldItem is null)
+            return DataResponse<ProductType_Res>.Failure(404, "상품 유형을 찾을 수 없습니다.");
 
+        var beforeData = new ProductType
+        {
+            ProductTypeId = oldItem.ProductTypeId,
+            ProductTypeCode = oldItem.ProductTypeCode,
+            ProductTypeName = oldItem.ProductTypeName,
+            ProductTypeDescription = oldItem.ProductTypeDescription,
+            CreatedAt = oldItem.CreatedAt,
+            CreatedBy = oldItem.CreatedBy,
+            UpdatedAt = oldItem.UpdatedAt,
+            UpdatedBy = oldItem.UpdatedBy,
+            IsActive = oldItem.IsActive
+        };
+
+        EntityMapper.Map(oldItem, newItem);
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var history = new ProductTypeChangeHistory
+        {
+            ProductTypeId = oldItem.ProductTypeId,
+            ChangeType = "updated",
+            ChangedBy = changed_by,
+            ChangedAt = DateTimeOffset.UtcNow,
+            BeforeData = JsonSerializer.SerializeToDocument(beforeData),
+            AfterData = JsonSerializer.SerializeToDocument(oldItem)
+        };
+
+        await _dbContext.ProductTypeChangeHistories.AddAsync(history, cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return DataResponse<ProductType_Res>.Success(oldItem.ToResponse<ProductType_Res>(), message: "상품 유형이 수정되었습니다.");
     }
 
     public async Task<DataResponse<ProductType_Res>> DeleteAsync(int productTypeId, CancellationToken cancellationToken = default)
     {
-        var delItem = await _dbContext.ProductTypes.SingleOrDefaultAsync(x => x.ProductTypeId == productTypeId, cancellationToken);
-        if (delItem is null)
-            return DataResponse<ProductType_Res>.Failure(404, "상품 유형을 찾을 수 없습니다.");
-
-        _dbContext.ProductTypes.Remove(delItem);
-
         try
         {
+            await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+            var delItem = await _dbContext.ProductTypes.SingleOrDefaultAsync(x => x.ProductTypeId == productTypeId, cancellationToken);
+            if (delItem is null)
+                return DataResponse<ProductType_Res>.Failure(404, "상품 유형을 찾을 수 없습니다.");
+
+            var histories = await _dbContext.ProductTypeChangeHistories
+                                             .Where(history => history.ProductTypeId == productTypeId)
+                                             .ToListAsync(cancellationToken);
+
+            _dbContext.ProductTypeChangeHistories.RemoveRange(histories);
+            _dbContext.ProductTypes.Remove(delItem);
+
             await _dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateException e)
         {
-            HandleDbUpdateException(e);
+            HandleDbUpdateException(e, SaveMode.Delete);
         }
 
         return DataResponse<ProductType_Res>.Success(message: "상품 유형이 삭제되었습니다.");
     }
 
-    private void HandleDbUpdateException(DbUpdateException e)
+    private void HandleDbUpdateException(DbUpdateException e, SaveMode saveMode)
     {
         if (e.InnerException is PostgresException postgresException)
         {
-            var message = postgresException.SqlState switch
-            {
-                PostgresErrorCodes.ForeignKeyViolation => "연결된 제품이 존재하는 제품 유형은 삭제할 수 없습니다.",
-                _ => "알 수 없는 오류가 발생했습니다."
-            };
+            string defaultErrorMsg = "알 수 없는 오류가 발생했습니다.";
+            string errorMsg = "";
 
-            throw new ApiException<ProductType>(StatusCodes.Status409Conflict, message);
+            switch (saveMode)
+            {
+                case SaveMode.Insert:
+                    errorMsg = postgresException.SqlState switch
+                    {
+                        PostgresErrorCodes.UniqueViolation => "제품 유형 코드가 중복된 데이터가 존재합니다.",
+                        _ => defaultErrorMsg
+                    };
+
+                    break;
+
+                case SaveMode.Delete:
+                    errorMsg = postgresException.SqlState switch
+                    {
+                        PostgresErrorCodes.ForeignKeyViolation => "연결된 제품이 존재하는 제품 유형은 삭제할 수 없습니다.",
+                        _ => defaultErrorMsg
+                    };
+
+                    break;
+            }
+
+            throw new ApiException<ProductType>(StatusCodes.Status409Conflict, errorMsg);
         }
     }
 }
