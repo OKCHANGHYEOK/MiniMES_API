@@ -11,16 +11,22 @@ public class ProductDTO : BaseDTO
     public decimal? ProductWeight { get; set; }
     public decimal? ProductThickness { get; set; }
     public decimal? ProductUnitCost { get; set; }
-    public byte[]? ProductImage { get; set; }
     public bool IsActive { get; set; }
 }
 
 public class Product_Req : ProductDTO
 {
-
+    public byte[]? ProductImage { get; set; } // 제품 이미지는 응답시 별도의 API에서 반환하도록 처리하므로 Product_Res 에는 제외
 }
 
 public class Product_Res : ProductDTO
 {
     public int ProductId { get; set; }
+}
+
+// 제품 이미지 반환용 응답
+public class Product_Image_Res
+{
+    public int ProductId { get; set; }
+    public byte[] ProductImage { get; set; } = [];
 }

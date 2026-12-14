@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using MiniMES_API.Common;
 using MiniMES_API.DTOs;
 using MiniMES_API.Entities;
 using MiniMES_API.Infrastructure;
@@ -44,12 +45,23 @@ public sealed class ProductTypeChangeHistoryService : IProductTypeChangeHistoryS
                                            history.ChangeType.Contains(request.keyword));
         }
 
-        var histories = await query.OrderByDescending(history => history.ChangedAt)
-                                   .ThenByDescending(history => history.HistoryId)
+        var pagination = PaginationMetadata.Create(
+            await query.CountAsync(cancellationToken), request.PageIndex, request.PageSize);
+        var orderedHistories = QuerySorting.Apply(
+            query, request.SortBy, request.SortDir, nameof(ProductTypeChangeHistory.HistoryId),
+            [nameof(ProductTypeChangeHistory.HistoryId), nameof(ProductTypeChangeHistory.ProductTypeId),
+             nameof(ProductTypeChangeHistory.ChangeType), nameof(ProductTypeChangeHistory.ChangedBy),
+             nameof(ProductTypeChangeHistory.ChangedAt)],
+            (nameof(ProductTypeChangeHistory.ChangedAt), true),
+            (nameof(ProductTypeChangeHistory.HistoryId), true));
+        var histories = await orderedHistories
+                                   .Skip(pagination.GetOffset())
+                                   .Take(pagination.PageSize)
                                    .ToListAsync(cancellationToken);
 
         return DataResponse<ProductTypeChangeHistory_Res>.Success(
-            items: histories.Select(ToResponse).ToList());
+            items: histories.Select(ToResponse).ToList(),
+            pagination: pagination);
     }
 
     public async Task<DataResponse<ProductTypeChangeHistory_Res>> GetByIdAsync(

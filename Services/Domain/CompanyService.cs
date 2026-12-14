@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MiniMES_API.Common;
 using MiniMES_API.DTOs;
 using MiniMES_API.Entities;
 using MiniMES_API.Infrastructure;
@@ -31,13 +32,35 @@ public sealed class CompanyService : ICompanyService
         if (!string.IsNullOrWhiteSpace(request.keyword))
         {
             query = query.Where(company => company.CompanyCode.Contains(request.keyword) ||
-                                           company.CompanyName.Contains(request.keyword));
+                                           company.CompanyName.Contains(request.keyword) ||
+                                           (company.BusinessNumber != null && company.BusinessNumber.Contains(request.keyword)) ||
+                                           (company.RepresentativeName != null && company.RepresentativeName.Contains(request.keyword)) ||
+                                           (company.BusinessType != null && company.BusinessType.Contains(request.keyword)) ||
+                                           (company.BusinessCategory != null && company.BusinessCategory.Contains(request.keyword)) ||
+                                           (company.PhoneNumber != null && company.PhoneNumber.Contains(request.keyword)) ||
+                                           (company.Email != null && company.Email.Contains(request.keyword)) ||
+                                           (company.Address != null && company.Address.Contains(request.keyword)));
         }
 
-        var companies = await query.OrderBy(company => company.CompanyId)
+        var pagination = PaginationMetadata.Create(
+            await query.CountAsync(cancellationToken), request.PageIndex, request.PageSize);
+        var orderedCompanies = QuerySorting.Apply(
+            query, request.SortBy, request.SortDir, nameof(Company.CompanyId),
+            [nameof(Company.CompanyId), nameof(Company.CompanyCode), nameof(Company.CompanyName),
+             nameof(Company.BusinessNumber), nameof(Company.RepresentativeName), nameof(Company.BusinessType),
+             nameof(Company.BusinessCategory), nameof(Company.EstablishedDate), nameof(Company.PostalCode),
+             nameof(Company.Address), nameof(Company.AddressDetail), nameof(Company.PhoneNumber),
+             nameof(Company.FaxNumber), nameof(Company.Email), nameof(Company.Website),
+             nameof(Company.IsActive), nameof(Company.Description)],
+            (nameof(Company.CompanyId), false));
+        var companies = await orderedCompanies
+                                   .Skip(pagination.GetOffset())
+                                   .Take(pagination.PageSize)
                                    .ToListAsync(cancellationToken);
 
-        return DataResponse<Company_Res>.Success(items: companies.Select(company => company.ToResponse<Company_Res>()!).ToList());
+        return DataResponse<Company_Res>.Success(
+            items: companies.Select(company => company.ToResponse<Company_Res>()!).ToList(),
+            pagination: pagination);
     }
 
     public async Task<DataResponse<Company_Res>> GetByIdAsync(long companyId, CancellationToken cancellationToken = default)

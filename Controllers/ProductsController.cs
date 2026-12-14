@@ -30,6 +30,13 @@ public sealed class ProductsController : ControllerBase
         return product.IsSuccess ? Ok(product) : StatusCode(product.ResponseCode, product);
     }
 
+    [HttpGet("images")]
+    public async Task<IActionResult> GetProductImages([FromQuery] Product_Req request, CancellationToken cancellationToken)
+    {
+        var ret = await _productService.GetProductImagesAsync(request, cancellationToken);
+        return ret.IsSuccess ? Ok(ret) : StatusCode(ret.ResponseCode, ret);
+    }
+
     // 등록
     [HttpPost]
     public async Task<IActionResult> CreateProduct([FromBody] Product_Req request, CancellationToken cancellationToken)

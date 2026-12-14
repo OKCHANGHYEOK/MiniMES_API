@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MiniMES_API.Common;
 using MiniMES_API.DTOs;
 using MiniMES_API.Entities;
 using MiniMES_API.Infrastructure;
@@ -30,11 +31,28 @@ public sealed class ProcessService : IProcessService
             query = query.Where(process => process.ProcessName.Contains(request.ProcessName));
         }
 
-        var processes = await query.OrderBy(process => process.ProcessId)
+        if (!string.IsNullOrWhiteSpace(request.keyword))
+        {
+            query = query.Where(process => (process.ProcessCode != null && process.ProcessCode.Contains(request.keyword)) ||
+                                           process.ProcessName.Contains(request.keyword) ||
+                                           (process.ProcessDescription != null && process.ProcessDescription.Contains(request.keyword)));
+        }
+
+        var pagination = PaginationMetadata.Create(
+            await query.CountAsync(cancellationToken), request.PageIndex, request.PageSize);
+        var orderedProcesses = QuerySorting.Apply(
+            query, request.SortBy, request.SortDir, nameof(Process.ProcessId),
+            [nameof(Process.ProcessId), nameof(Process.ProcessCode), nameof(Process.ProcessName),
+             nameof(Process.ProcessDescription), nameof(Process.IsActive)],
+            (nameof(Process.ProcessId), false));
+        var processes = await orderedProcesses
+                                   .Skip(pagination.GetOffset())
+                                   .Take(pagination.PageSize)
                                    .ToListAsync(cancellationToken);
 
         return DataResponse<Process_Res>.Success(
-            items: processes.Select(process => process.ToResponse<Process_Res>()!).ToList());
+            items: processes.Select(process => process.ToResponse<Process_Res>()!).ToList(),
+            pagination: pagination);
     }
 
     public async Task<DataResponse<Process_Res>> GetByIdAsync(int processId, CancellationToken cancellationToken = default)

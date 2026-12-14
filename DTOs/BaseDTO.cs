@@ -5,10 +5,10 @@ namespace MiniMES_API.DTOs;
 public class BaseDTO
 {
     public string? keyword { get; set; }
-    public string? SortField { get; set; }
+    public string? SortBy { get; set; }
     public string? SortDir { get; set; }
-    public int PageIndex { get; set; }
-    public int PageSize { get; set; }
+    public int PageIndex { get; set; } = 1;
+    public int PageSize { get; set; } = PaginationMetadata.DefaultPageSize;
 
 
     public T? ToEntity<T>() where T : BaseEntity, new()

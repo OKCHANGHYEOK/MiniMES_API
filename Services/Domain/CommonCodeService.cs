@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using MiniMES_API.Common;
 using MiniMES_API.DTOs;
+using MiniMES_API.Entities;
 using MiniMES_API.Infrastructure;
 
 namespace MiniMES_API.Services.Domain;
@@ -45,13 +47,25 @@ public sealed class CommonCodeService : ICommonCodeService
                                      x.CommonCodeName.Contains(request.keyword));
         }
 
-        var commonCodes = await query.OrderBy(x => x.CommonCodeCategory)
-                                      .ThenBy(x => x.CommonCodeGroup)
-                                      .ThenBy(x => x.SortOrder)
-                                      .ThenBy(x => x.CommonCodeId)
+        var pagination = PaginationMetadata.Create(
+            await query.CountAsync(cancellationToken), request.PageIndex, request.PageSize);
+        var orderedCommonCodes = QuerySorting.Apply(
+            query, request.SortBy, request.SortDir, nameof(CommonCode.CommonCodeId),
+            [nameof(CommonCode.CommonCodeId), nameof(CommonCode.CommonCodeCategory),
+             nameof(CommonCode.CommonCodeGroup), nameof(CommonCode.CommonCodeValue),
+             nameof(CommonCode.CommonCodeName), nameof(CommonCode.SortOrder)],
+            (nameof(CommonCode.CommonCodeCategory), false),
+            (nameof(CommonCode.CommonCodeGroup), false),
+            (nameof(CommonCode.SortOrder), false),
+            (nameof(CommonCode.CommonCodeId), false));
+        var commonCodes = await orderedCommonCodes
+                                      .Skip(pagination.GetOffset())
+                                      .Take(pagination.PageSize)
                                       .ToListAsync(cancellationToken);
 
-        return DataResponse<CommonCode_Res>.Success(items: commonCodes.Select(x => x.ToResponse<CommonCode_Res>()!).ToList());
+        return DataResponse<CommonCode_Res>.Success(
+            items: commonCodes.Select(x => x.ToResponse<CommonCode_Res>()!).ToList(),
+            pagination: pagination);
     }
 
     public async Task<DataResponse<CommonCode_Res>> GetByIdAsync(int commonCodeId, CancellationToken cancellationToken = default)

@@ -23,9 +23,7 @@ public sealed class ProductTypeService : IProductTypeService
         }
     }
 
-    public ProductTypeService(
-        AppDbContext dbContext,
-        IAuthenticatedUserService authenticatedUserService)
+    public ProductTypeService(AppDbContext dbContext, IAuthenticatedUserService authenticatedUserService)
     {
         _dbContext = dbContext;
         _authenticatedUserService = authenticatedUserService;
@@ -49,11 +47,22 @@ public sealed class ProductTypeService : IProductTypeService
         if (!string.IsNullOrWhiteSpace(request.keyword))
         {
             query = query.Where(x => x.ProductTypeName.Contains(request.keyword) ||
-                                     x.ProductTypeCode.Contains(request.keyword));
+                                     x.ProductTypeCode.Contains(request.keyword) ||
+                                     x.ProductTypeDescription.Contains(request.keyword));
         }
 
-        var productTypes = await query.ToListAsync(cancellationToken);
-        return DataResponse<ProductType_Res>.Success(items: productTypes.Select(x => x.ToResponse<ProductType_Res>()!).ToList());
+        var pagination = PaginationMetadata.Create(await query.CountAsync(cancellationToken), request.PageIndex, request.PageSize);
+        var orderedProductTypes = QuerySorting.Apply(query, request.SortBy, request.SortDir, 
+                                                     tieBreakerField: nameof(ProductType.ProductTypeId),
+                                                     allowedSortFields: [nameof(ProductType.ProductTypeId), nameof(ProductType.ProductTypeCode),
+                                                                         nameof(ProductType.ProductTypeName), nameof(ProductType.ProductTypeDescription), nameof(ProductType.IsActive)],
+                                                     defaultSortFields: (nameof(ProductType.ProductTypeId), false));
+
+        var productTypes = await orderedProductTypes.Skip(pagination.GetOffset())
+                                                    .Take(pagination.PageSize)
+                                                    .ToListAsync(cancellationToken);
+
+        return DataResponse<ProductType_Res>.Success(items: productTypes.Select(x => x.ToResponse<ProductType_Res>()!).ToList(), pagination: pagination);
     }
 
     public async Task<DataResponse<ProductType_Res>> GetByIdAsync(int productTypeId, CancellationToken cancellationToken = default)

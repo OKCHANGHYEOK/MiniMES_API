@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using MiniMES_API.Common;
 using MiniMES_API.DTOs;
 using MiniMES_API.Entities;
 using MiniMES_API.Infrastructure;
@@ -39,13 +40,34 @@ public sealed class CompanyUserService : ICompanyUserService
         if (!string.IsNullOrWhiteSpace(request.keyword))
         {
             query = query.Where(user => user.LoginId.Contains(request.keyword) ||
-                                        user.UserName.Contains(request.keyword));
+                                        user.UserName.Contains(request.keyword) ||
+                                        (user.EmployeeNumber != null && user.EmployeeNumber.Contains(request.keyword)) ||
+                                        (user.Department != null && user.Department.Contains(request.keyword)) ||
+                                        (user.Position != null && user.Position.Contains(request.keyword)) ||
+                                        (user.RoleCode != null && user.RoleCode.Contains(request.keyword)) ||
+                                        (user.JobTitle != null && user.JobTitle.Contains(request.keyword)) ||
+                                        (user.PhoneNumber != null && user.PhoneNumber.Contains(request.keyword)) ||
+                                        (user.Email != null && user.Email.Contains(request.keyword)));
         }
 
-        var users = await query.OrderBy(user => user.CompanyUserId)
+        var pagination = PaginationMetadata.Create(
+            await query.CountAsync(cancellationToken), request.PageIndex, request.PageSize);
+        var orderedUsers = QuerySorting.Apply(
+            query, request.SortBy, request.SortDir, nameof(CompanyUser.CompanyUserId),
+            [nameof(CompanyUser.CompanyUserId), nameof(CompanyUser.CompanyId), nameof(CompanyUser.LoginId),
+             nameof(CompanyUser.UserName), nameof(CompanyUser.EmployeeNumber), nameof(CompanyUser.Department),
+             nameof(CompanyUser.Position), nameof(CompanyUser.RoleCode), nameof(CompanyUser.JobTitle),
+             nameof(CompanyUser.PhoneNumber), nameof(CompanyUser.Email), nameof(CompanyUser.HireDate),
+             nameof(CompanyUser.ResignationDate), nameof(CompanyUser.IsActive), nameof(CompanyUser.Description)],
+            (nameof(CompanyUser.CompanyUserId), false));
+        var users = await orderedUsers
+                               .Skip(pagination.GetOffset())
+                               .Take(pagination.PageSize)
                                .ToListAsync(cancellationToken);
 
-        return DataResponse<CompanyUser_Res>.Success(items: users.Select(user => user.ToResponse<CompanyUser_Res>()!).ToList());
+        return DataResponse<CompanyUser_Res>.Success(
+            items: users.Select(user => user.ToResponse<CompanyUser_Res>()!).ToList(),
+            pagination: pagination);
     }
 
     public async Task<DataResponse<CompanyUser_Res>> GetByIdAsync(long companyUserId, CancellationToken cancellationToken = default)
