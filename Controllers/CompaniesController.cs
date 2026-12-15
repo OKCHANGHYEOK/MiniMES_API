@@ -52,3 +52,4 @@ public sealed class CompaniesController : ControllerBase
         return deleted.IsSuccess ? Ok(deleted) : StatusCode(deleted.ResponseCode, deleted);
     }
 }
+

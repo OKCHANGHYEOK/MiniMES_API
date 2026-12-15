@@ -1,4 +1,4 @@
-ï»¿namespace MiniMES_API.DTOs;
+namespace MiniMES_API.DTOs;
 
 public class ProductDTO : BaseDTO
 {
@@ -16,7 +16,7 @@ public class ProductDTO : BaseDTO
 
 public class Product_Req : ProductDTO
 {
-    public byte[]? ProductImage { get; set; } // ì œí’ˆ ì´ë¯¸ì§€ëŠ” ì‘ë‹µì‹œ ë³„ë„ì˜ APIì—ì„œ ë°˜í™˜í•˜ë„ë¡ ì²˜ë¦¬í•˜ë¯€ë¡œ Product_Res ì—ëŠ” ì œì™¸
+    public byte[]? ProductImage { get; set; } // Á¦Ç° ÀÌ¹ÌÁö´Â ÀÀ´ä½Ã º°µµÀÇ API¿¡¼­ ¹İÈ¯ÇÏµµ·Ï Ã³¸®ÇÏ¹Ç·Î Product_Res ¿¡´Â Á¦¿Ü
 }
 
 public class Product_Res : ProductDTO
@@ -24,7 +24,7 @@ public class Product_Res : ProductDTO
     public int ProductId { get; set; }
 }
 
-// ì œí’ˆ ì´ë¯¸ì§€ ë°˜í™˜ìš© ì‘ë‹µ
+// Á¦Ç° ÀÌ¹ÌÁö ¹İÈ¯¿ë ÀÀ´ä
 public class Product_Image_Res
 {
     public int ProductId { get; set; }

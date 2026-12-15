@@ -1,4 +1,4 @@
-﻿namespace MiniMES_API.Common;
+namespace MiniMES_API.Common;
 
 public enum SaveMode
 {

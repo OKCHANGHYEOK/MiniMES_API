@@ -18,7 +18,7 @@ public class AppDbContext : DbContext
     public DbSet<CompanyUser> CompanyUsers => Set<CompanyUser>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Process> Processes => Set<Process>();
-    public DbSet<ProductTypeChangeHistory> ProductTypeChangeHistories => Set<ProductTypeChangeHistory>();
+    public DbSet<MasterDataChangeHistory> MasterDataChangeHistories => Set<MasterDataChangeHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,6 +31,6 @@ public class AppDbContext : DbContext
         CompanyUserModelBuilder.SetModelBuilder(modelBuilder);
         RefreshTokenModelBuilder.SetModelBuilder(modelBuilder);
         ProcessModelBuilder.SetModelBuilder(modelBuilder);
-        ProductTypeChangeHistoryModelBuilder.SetModelBuilder(modelBuilder);
+        MasterDataChangeHistoryModelBuilder.SetModelBuilder(modelBuilder);
     }
 }

@@ -114,16 +114,17 @@ public sealed class ProductTypeService : IProductTypeService
             await _dbContext.ProductTypes.AddAsync(item, cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            var history = new ProductTypeChangeHistory
+            var history = new MasterDataChangeHistory
             {
-                ProductTypeId = item.ProductTypeId,
+                Category = "product_type",
+                SourceId = item.ProductTypeId,
                 ChangeType = "created",
                 ChangedBy = changed_by,
                 ChangedAt = DateTimeOffset.UtcNow,
-                AfterData = JsonSerializer.SerializeToDocument(item)
+                 AfterData = JsonSerializer.SerializeToDocument(item, JsonSerializationOptions.CamelCase)
             };
 
-            await _dbContext.ProductTypeChangeHistories.AddAsync(history, cancellationToken);
+            await _dbContext.MasterDataChangeHistories.AddAsync(history, cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
@@ -171,17 +172,18 @@ public sealed class ProductTypeService : IProductTypeService
         oldItem.UpdatedAt = DateTimeOffset.UtcNow;
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        var history = new ProductTypeChangeHistory
+        var history = new MasterDataChangeHistory
         {
-            ProductTypeId = oldItem.ProductTypeId,
+            Category = "product_type",
+            SourceId = oldItem.ProductTypeId,
             ChangeType = "updated",
             ChangedBy = changed_by,
             ChangedAt = DateTimeOffset.UtcNow,
-            BeforeData = JsonSerializer.SerializeToDocument(beforeData),
-            AfterData = JsonSerializer.SerializeToDocument(oldItem)
+             BeforeData = JsonSerializer.SerializeToDocument(beforeData, JsonSerializationOptions.CamelCase),
+             AfterData = JsonSerializer.SerializeToDocument(oldItem, JsonSerializationOptions.CamelCase)
         };
 
-        await _dbContext.ProductTypeChangeHistories.AddAsync(history, cancellationToken);
+        await _dbContext.MasterDataChangeHistories.AddAsync(history, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -204,11 +206,12 @@ public sealed class ProductTypeService : IProductTypeService
             if (delItem is null)
                 return DataResponse<ProductType_Res>.Failure(404, "상품 유형을 찾을 수 없습니다.");
 
-            var histories = await _dbContext.ProductTypeChangeHistories
-                                             .Where(history => history.ProductTypeId == productTypeId)
+            var histories = await _dbContext.MasterDataChangeHistories
+                                             .Where(history => history.Category == "product_type" &&
+                                                               history.SourceId == productTypeId)
                                              .ToListAsync(cancellationToken);
 
-            _dbContext.ProductTypeChangeHistories.RemoveRange(histories);
+            _dbContext.MasterDataChangeHistories.RemoveRange(histories);
             _dbContext.ProductTypes.Remove(delItem);
 
             await _dbContext.SaveChangesAsync(cancellationToken);

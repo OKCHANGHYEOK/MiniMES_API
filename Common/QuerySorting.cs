@@ -79,3 +79,4 @@ public static class QuerySorting
         return (IOrderedQueryable<T>)method.Invoke(null, [query, selector])!;
     }
 }
+

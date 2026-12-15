@@ -3,19 +3,19 @@ using MiniMES_API.Entities;
 
 namespace MiniMES_API.ModelBuilders;
 
-public sealed class ProductTypeChangeHistoryModelBuilder : IEntityModelBuilder
+public sealed class MasterDataChangeHistoryModelBuilder : IEntityModelBuilder
 {
     public static void SetModelBuilder(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<ProductTypeChangeHistory>(entity =>
+        modelBuilder.Entity<MasterDataChangeHistory>(entity =>
         {
-            entity.ToTable("product_type_change_history", "public", tableBuilder =>
+            entity.ToTable("master_data_change_history", "public", tableBuilder =>
             {
                 tableBuilder.HasCheckConstraint(
-                    "chk_product_type_change_history_type",
+                    "chk_master_data_change_history_type",
                     "change_type IN ('created', 'updated')");
                 tableBuilder.HasCheckConstraint(
-                    "chk_product_type_change_history_data",
+                    "chk_master_data_change_history_data",
                     "(change_type = 'created' AND before_data IS NULL) OR " +
                     "(change_type = 'updated' AND before_data IS NOT NULL)");
             });
@@ -24,7 +24,10 @@ public sealed class ProductTypeChangeHistoryModelBuilder : IEntityModelBuilder
 
             entity.Property(history => history.HistoryId)
                   .ValueGeneratedOnAdd();
-            entity.Property(history => history.ProductTypeId)
+            entity.Property(history => history.Category)
+                  .HasMaxLength(30)
+                  .IsRequired();
+            entity.Property(history => history.SourceId)
                   .IsRequired();
             entity.Property(history => history.ChangeType)
                   .HasMaxLength(20)
@@ -42,25 +45,21 @@ public sealed class ProductTypeChangeHistoryModelBuilder : IEntityModelBuilder
                   .HasColumnType("jsonb")
                   .IsRequired();
 
-            entity.HasOne(history => history.ProductType)
-                  .WithMany()
-                  .HasForeignKey(history => history.ProductTypeId)
-                  .OnDelete(DeleteBehavior.Restrict);
-
             entity.HasIndex(history => new
             {
-                history.ProductTypeId,
+                history.Category,
+                history.SourceId,
                 history.ChangedAt,
                 history.HistoryId
             })
-            .HasDatabaseName("idx_product_type_change_history_product_type");
+            .HasDatabaseName("idx_master_data_change_history_category_reference");
 
             entity.HasIndex(history => new
             {
                 history.ChangedAt,
                 history.HistoryId
             })
-            .HasDatabaseName("idx_product_type_change_history_changed_at");
+            .HasDatabaseName("idx_master_data_change_history_changed_at");
         });
     }
 }

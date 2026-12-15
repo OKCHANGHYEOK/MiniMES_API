@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MiniMES_API.Common;
 using MiniMES_API.DTOs;
@@ -119,6 +120,17 @@ public sealed class ProcessService : IProcessService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        await _dbContext.MasterDataChangeHistories.AddAsync(new MasterDataChangeHistory
+        {
+            Category = "process",
+            SourceId = process.ProcessId,
+            ChangeType = "created",
+            ChangedBy = _authenticatedUserService.GetUser()?.UserName ?? "system",
+            ChangedAt = DateTimeOffset.UtcNow,
+            AfterData = JsonSerializer.SerializeToDocument(process, JsonSerializationOptions.CamelCase)
+        }, cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
         return DataResponse<Process_Res>.Success(
             process.ToResponse<Process_Res>(),
             responseCode: 201,
@@ -151,6 +163,7 @@ public sealed class ProcessService : IProcessService
             return DataResponse<Process_Res>.Failure(409, "이미 사용 중인 공정 코드입니다.");
         }
 
+        var beforeData = JsonSerializer.SerializeToDocument(process, JsonSerializationOptions.CamelCase);
         process.ProcessCode = request.ProcessCode;
         process.ProcessName = request.ProcessName;
         process.ProcessDescription = request.ProcessDescription;
@@ -158,6 +171,18 @@ public sealed class ProcessService : IProcessService
         process.UpdatedBy = user.CompanyUserId;
         process.UpdatedAt = DateTimeOffset.UtcNow;
 
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _dbContext.MasterDataChangeHistories.AddAsync(new MasterDataChangeHistory
+        {
+            Category = "process",
+            SourceId = process.ProcessId,
+            ChangeType = "updated",
+            ChangedBy = _authenticatedUserService.GetUser()?.UserName ?? "system",
+            ChangedAt = DateTimeOffset.UtcNow,
+            BeforeData = beforeData,
+            AfterData = JsonSerializer.SerializeToDocument(process, JsonSerializationOptions.CamelCase)
+        }, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return DataResponse<Process_Res>.Success(

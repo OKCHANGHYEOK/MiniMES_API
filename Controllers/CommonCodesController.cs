@@ -29,3 +29,4 @@ public sealed class CommonCodesController : ControllerBase
         return ret.IsSuccess ? Ok(ret) : StatusCode(ret.ResponseCode, ret);
     }
 }
+

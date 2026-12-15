@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace MiniMES_API.DTOs;
 
@@ -41,3 +41,4 @@ public class DataResponse<T> where T : class
         };
     }
 }
+

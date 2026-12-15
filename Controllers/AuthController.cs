@@ -1,4 +1,4 @@
-ï»¿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using MiniMES_API.DTOs;
@@ -44,16 +44,16 @@ public class AuthController : ControllerBase
 
         var cookieOptions = new CookieOptions
         {
-            HttpOnly = true,                                // JS ì—ì„œ ì¿ í‚¤ì— ì ‘ê·¼ ì œí•œ
-            Secure = true,                                  //  HTTPS ì—°ê²°ì—ì„œë§Œ ì¿ í‚¤ ì „ì†¡
-            SameSite = SameSiteMode.Lax,                    // ë‹¤ë¥¸ ì‚¬ì´íŠ¸ì—ì„œ ë°œìƒí•œ ìš”ì²­ì— ì¿ í‚¤ë¥¼ ë³´ë‚¼ì§€ ì œì–´
-            Path = "/api/auth"                               // ì¿ í‚¤ë¥¼ ì „ì†¡í•  URL ê²½ë¡œ ë²”ìœ„
+            HttpOnly = true,                                // JS ¿¡¼­ ÄíÅ°¿¡ Á¢±Ù Á¦ÇÑ
+            Secure = true,                                  //  HTTPS ¿¬°á¿¡¼­¸¸ ÄíÅ° Àü¼Û
+            SameSite = SameSiteMode.Lax,                    // ´Ù¸¥ »çÀÌÆ®¿¡¼­ ¹ß»ıÇÑ ¿äÃ»¿¡ ÄíÅ°¸¦ º¸³¾Áö Á¦¾î
+            Path = "/api/auth"                               // ÄíÅ°¸¦ Àü¼ÛÇÒ URL °æ·Î ¹üÀ§
         };
 
-        // ìë™ ë¡œê·¸ì¸ ì—¬ë¶€ì— ë”°ë¥¸ ë§Œë£Œ ì„¤ì •
+        // ÀÚµ¿ ·Î±×ÀÎ ¿©ºÎ¿¡ µû¸¥ ¸¸·á ¼³Á¤
         if (authentication.RefreshToken.IsPersistent)
         {
-            cookieOptions.Expires = authentication.RefreshToken.ExpiresAt; // ì¿ í‚¤ ë§Œë£Œì¼
+            cookieOptions.Expires = authentication.RefreshToken.ExpiresAt; // ÄíÅ° ¸¸·áÀÏ
         }
 
         Response.Cookies.Append("refreshToken", authentication.RefreshToken.Token, cookieOptions);
@@ -77,7 +77,7 @@ public class AuthController : ControllerBase
 
         Response.Cookies.Delete("refreshToken", new CookieOptions
         {
-            HttpOnly = true,                                // JS ì—ì„œ ì¿ í‚¤ì— ì ‘ê·¼ ì œí•œ
+            HttpOnly = true,                                // JS ¿¡¼­ ÄíÅ°¿¡ Á¢±Ù Á¦ÇÑ
             Secure = true,
             SameSite = SameSiteMode.None,
             Path = "/api/auth"
@@ -110,15 +110,15 @@ public class AuthController : ControllerBase
 
         var cookieOptions = new CookieOptions
         {
-            HttpOnly = true,                                // JS ì—ì„œ ì¿ í‚¤ì— ì ‘ê·¼ ì œí•œ
-            Secure = true,                                  //  HTTPS ì—°ê²°ì—ì„œë§Œ ì¿ í‚¤ ì „ì†¡
-            SameSite = SameSiteMode.Lax,                    // ë‹¤ë¥¸ ì‚¬ì´íŠ¸ì—ì„œ ë°œìƒí•œ ìš”ì²­ì— ì¿ í‚¤ë¥¼ ë³´ë‚¼ì§€ ì œì–´
-            Path = "/api/auth"                               // ì¿ í‚¤ë¥¼ ì „ì†¡í•  URL ê²½ë¡œ ë²”ìœ„
+            HttpOnly = true,                                // JS ¿¡¼­ ÄíÅ°¿¡ Á¢±Ù Á¦ÇÑ
+            Secure = true,                                  //  HTTPS ¿¬°á¿¡¼­¸¸ ÄíÅ° Àü¼Û
+            SameSite = SameSiteMode.Lax,                    // ´Ù¸¥ »çÀÌÆ®¿¡¼­ ¹ß»ıÇÑ ¿äÃ»¿¡ ÄíÅ°¸¦ º¸³¾Áö Á¦¾î
+            Path = "/api/auth"                               // ÄíÅ°¸¦ Àü¼ÛÇÒ URL °æ·Î ¹üÀ§
         };
 
         if (authentication.RefreshToken.IsPersistent)
         {
-            cookieOptions.Expires = authentication.RefreshToken.ExpiresAt; // ì¿ í‚¤ ë§Œë£Œì¼
+            cookieOptions.Expires = authentication.RefreshToken.ExpiresAt; // ÄíÅ° ¸¸·áÀÏ
         }
 
         Response.Cookies.Append("refreshToken", authentication.RefreshToken.Token, cookieOptions);
@@ -130,3 +130,4 @@ public class AuthController : ControllerBase
         });
     }
 }
+

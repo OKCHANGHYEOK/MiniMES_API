@@ -6,19 +6,17 @@ namespace MiniMES_API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public sealed class ProductTypeChangeHistoriesController : ControllerBase
+public sealed class MasterDataChangeHistoriesController : ControllerBase
 {
-    private readonly IProductTypeChangeHistoryService _historyService;
+    private readonly IMasterDataChangeHistoryService _historyService;
 
-    public ProductTypeChangeHistoriesController(IProductTypeChangeHistoryService historyService)
+    public MasterDataChangeHistoriesController(IMasterDataChangeHistoryService historyService)
     {
         _historyService = historyService;
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetHistories(
-        [FromQuery] ProductTypeChangeHistory_Req request,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> GetHistories([FromQuery] MasterDataChangeHistory_Req request, CancellationToken cancellationToken)
     {
         var response = await _historyService.GetHistoriesAsync(request, cancellationToken);
         return response.IsSuccess ? Ok(response) : StatusCode(response.ResponseCode, response);
@@ -32,9 +30,7 @@ public sealed class ProductTypeChangeHistoriesController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateHistory(
-        [FromBody] ProductTypeChangeHistory_Req request,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> CreateHistory([FromBody] MasterDataChangeHistory_Req request, CancellationToken cancellationToken)
     {
         var response = await _historyService.CreateAsync(request, cancellationToken);
         return response.IsSuccess
@@ -44,7 +40,7 @@ public sealed class ProductTypeChangeHistoriesController : ControllerBase
 
     [HttpPut("{id:long}")]
     public async Task<IActionResult> UpdateHistory(
-        [FromBody] ProductTypeChangeHistory_Req request,
+        [FromBody] MasterDataChangeHistory_Req request,
         long id,
         CancellationToken cancellationToken)
     {
@@ -59,3 +55,4 @@ public sealed class ProductTypeChangeHistoriesController : ControllerBase
         return response.IsSuccess ? Ok(response) : StatusCode(response.ResponseCode, response);
     }
 }
+

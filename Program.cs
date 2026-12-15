@@ -17,7 +17,7 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
 
-// JWT 인증
+// JWT ?�증
 SetJwtAutentication(builder);
 
 builder.Services.AddCors(options =>
@@ -25,9 +25,9 @@ builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy =>
     {
         policy.WithOrigins("https://localhost:5173")
-              .AllowAnyMethod()     // GET, POST 등 모든 메서드 허용
-              .AllowAnyHeader()     // 모든 헤더 허용
-              .AllowCredentials();  // 자격증명이 포함된 CORS 요청 허용
+              .AllowAnyMethod()     // GET, POST ??모든 메서???�용
+              .AllowAnyHeader()     // 모든 ?�더 ?�용
+              .AllowCredentials();  // ?�격증명???�함??CORS ?�청 ?�용
     });
 });
 
@@ -45,7 +45,7 @@ builder.Services.AddScoped<ICommonCodeService, CommonCodeService>();
 builder.Services.AddScoped<ICompanyService, CompanyService>();
 builder.Services.AddScoped<ICompanyUserService, CompanyUserService>();
 builder.Services.AddScoped<IProcessService, ProcessService>();
-builder.Services.AddScoped<IProductTypeChangeHistoryService, ProductTypeChangeHistoryService>();
+builder.Services.AddScoped<IMasterDataChangeHistoryService, MasterDataChangeHistoryService>();
 builder.Services.AddScoped<IPasswordHasher<CompanyUser>, PasswordHasher<CompanyUser>>();
 
 builder.Services.AddControllers()
@@ -92,26 +92,26 @@ void SetJwtAutentication(WebApplicationBuilder builder)
 
     if (string.IsNullOrWhiteSpace(secretKey))
     {
-        throw new InvalidOperationException("등록된 Jwt 비밀키가 존재하지 않거나 올바르지 않습니다.");
+        throw new InvalidOperationException("?�록??Jwt 비�??��? 존재?��? ?�거???�바르�? ?�습?�다.");
     }
 
-    // 기본 인증 방식으로 JWT Bearer 인증을 사용하도록 설정
-    // 클라이언트는 API 요청 시 Authorization 헤더에 Bearer 토큰을 전달해야 함
+    // 기본 ?�증 방식?�로 JWT Bearer ?�증???�용?�도�??�정
+    // ?�라?�언?�는 API ?�청 ??Authorization ?�더??Bearer ?�큰???�달?�야 ??
     builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                     .AddJwtBearer(options => 
                     {
                         options.TokenValidationParameters = new TokenValidationParameters {
                         
-                            ValidateIssuerSigningKey = true, // 토큰이 정상적인 발급자에 의해 생성되었는지 서명을 검증
-                            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)), // 서명 검증에 사용할 비밀키
-                            ValidateIssuer = true, // 토큰을 발급한 주체가 신뢰할 수 있는 발급자인지 확인
-                            ValidIssuer = jwtSection["Issuer"],  // JWT에 포함된 iss(issuer) 값과 비교
+                            ValidateIssuerSigningKey = true, // ?�큰???�상?�인 발급?�에 ?�해 ?�성?�었?��? ?�명??검�?
+                            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey)), // ?�명 검증에 ?�용??비�???
+                            ValidateIssuer = true, // ?�큰??발급??주체가 ?�뢰?????�는 발급?�인지 ?�인
+                            ValidIssuer = jwtSection["Issuer"],  // JWT???�함??iss(issuer) 값과 비교
 
-                            ValidateAudience = true, // 해당 토큰이 현재 API를 대상으로 발급된 것인지 확인
-                            ValidAudience = jwtSection["Audience"], // 검증 시 허용할 대상자, JWT에 포함된 aud(audience) 값과 비교
+                            ValidateAudience = true, // ?�당 ?�큰???�재 API�??�?�으�?발급??것인지 ?�인
+                            ValidAudience = jwtSection["Audience"], // 검�????�용???�?�자, JWT???�함??aud(audience) 값과 비교
 
-                            ValidateLifetime = true, // 토큰의 만료 시간(exp)이 지났는지 확인, 아직 유효 기간이 시작되지 않은 경우(nbf)도 확인
-                            ClockSkew = TimeSpan.Zero // 만료 시간 검증 시 허용할 시간 오차, 0으로 설정하면 별도의 시간 오차를 허용하지 않음
+                            ValidateLifetime = true, // ?�큰??만료 ?�간(exp)??지?�는지 ?�인, ?�직 ?�효 기간???�작?��? ?��? 경우(nbf)???�인
+                            ClockSkew = TimeSpan.Zero // 만료 ?�간 검�????�용???�간 ?�차, 0?�로 ?�정?�면 별도???�간 ?�차�??�용?��? ?�음
                         };
                     });
 

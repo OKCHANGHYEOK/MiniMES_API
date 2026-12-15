@@ -52,3 +52,4 @@ public sealed class CompanyUsersController : ControllerBase
         return deleted.IsSuccess ? Ok(deleted) : StatusCode(deleted.ResponseCode, deleted);
     }
 }
+

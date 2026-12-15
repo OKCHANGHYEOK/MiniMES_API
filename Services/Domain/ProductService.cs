@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MiniMES_API.Common;
 using MiniMES_API.DTOs;
@@ -170,6 +171,17 @@ public sealed class ProductService : IProductService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        await _dbContext.MasterDataChangeHistories.AddAsync(new MasterDataChangeHistory
+        {
+            Category = "product",
+            SourceId = product.ProductId,
+            ChangeType = "created",
+            ChangedBy = _authenticatedUserService.GetUser()?.UserName ?? "system",
+            ChangedAt = DateTimeOffset.UtcNow,
+            AfterData = JsonSerializer.SerializeToDocument(product, JsonSerializationOptions.CamelCase)
+        }, cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
         return DataResponse<Product_Res>.Success(product.ToResponse<Product_Res>(), responseCode: 201, message: "상품이 생성되었습니다.");
     }
 
@@ -193,12 +205,25 @@ public sealed class ProductService : IProductService
         if (product is null)
             return DataResponse<Product_Res>.Failure(400, "상품 정보를 수정할 수 없습니다.");
         
+        var beforeData = JsonSerializer.SerializeToDocument(existingProduct, JsonSerializationOptions.CamelCase);
         var createdBy = existingProduct.CreatedBy;
         EntityMapper.Map(existingProduct, product);
         existingProduct.CreatedBy = createdBy;
         existingProduct.UpdatedBy = user.CompanyUserId;
         existingProduct.UpdatedAt = DateTimeOffset.UtcNow;
 
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _dbContext.MasterDataChangeHistories.AddAsync(new MasterDataChangeHistory
+        {
+            Category = "product",
+            SourceId = existingProduct.ProductId,
+            ChangeType = "updated",
+            ChangedBy = _authenticatedUserService.GetUser()?.UserName ?? "system",
+            ChangedAt = DateTimeOffset.UtcNow,
+            BeforeData = beforeData,
+            AfterData = JsonSerializer.SerializeToDocument(existingProduct, JsonSerializationOptions.CamelCase)
+        }, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return DataResponse<Product_Res>.Success(existingProduct.ToResponse<Product_Res>(), message: "상품이 수정되었습니다.");

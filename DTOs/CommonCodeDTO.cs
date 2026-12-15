@@ -17,3 +17,4 @@ public sealed class CommonCode_Res : CommonCodeDTO
 {
     public int CommonCodeId { get; set; }
 }
+

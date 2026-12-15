@@ -18,3 +18,4 @@ public sealed class ProductionOrder_Res : ProductionOrderDTO
 {
     public int ProductionOrderId { get; set; }
 }
+

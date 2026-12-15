@@ -16,3 +16,4 @@ public sealed class Process_Res : ProcessDTO
 {
     public int ProcessId { get; set; }
 }
+

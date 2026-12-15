@@ -9,3 +9,4 @@ public sealed class CommonCode : BaseEntity
     public string CommonCodeName { get; set; } = string.Empty;
     public int SortOrder { get; set; }
 }
+

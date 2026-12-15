@@ -1,4 +1,4 @@
-﻿namespace MiniMES_API.Common;
+namespace MiniMES_API.Common;
 
 public class EntityMapper
 {
@@ -21,3 +21,4 @@ public class EntityMapper
         }
     }
 }
+

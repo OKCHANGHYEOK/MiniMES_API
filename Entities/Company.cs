@@ -1,36 +1,37 @@
-ï»¿namespace MiniMES_API.Entities;
+namespace MiniMES_API.Entities;
 
 
 public class Company : BaseEntity
 {
     public int CompanyId { get; set; }
 
-    // ê¸°ì—… ê¸°ë³¸ ì •ë³´
+    // ±â¾÷ ±âº» Á¤º¸
     public string CompanyCode { get; set; } = string.Empty;
     public string CompanyName { get; set; } = string.Empty;
     public string? BusinessNumber { get; set; }
     public string? RepresentativeName { get; set; }
 
-    // ì‚¬ì—… ì •ë³´
+    // »ç¾÷ Á¤º¸
     public string? BusinessType { get; set; }
     public string? BusinessCategory { get; set; }
     public DateOnly? EstablishedDate { get; set; }
 
-    // ì£¼ì†Œ ì •ë³´
+    // ÁÖ¼Ò Á¤º¸
     public string? PostalCode { get; set; }
     public string? Address { get; set; }
     public string? AddressDetail { get; set; }
 
-    // ì—°ë½ì²˜ ì •ë³´
+    // ¿¬¶ôÃ³ Á¤º¸
     public string? PhoneNumber { get; set; }
     public string? FaxNumber { get; set; }
     public string? Email { get; set; }
     public string? Website { get; set; }
 
-    // ê´€ë¦¬ ì •ë³´
+    // °ü¸® Á¤º¸
     public bool IsActive { get; set; } = true;
     public string? Description { get; set; }
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }
+

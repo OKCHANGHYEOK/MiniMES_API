@@ -7,26 +7,31 @@ using MiniMES_API.Infrastructure;
 
 namespace MiniMES_API.Services.Domain;
 
-public sealed class ProductTypeChangeHistoryService : IProductTypeChangeHistoryService
+public sealed class MasterDataChangeHistoryService : IMasterDataChangeHistoryService
 {
     private readonly AppDbContext _dbContext;
 
-    public ProductTypeChangeHistoryService(AppDbContext dbContext)
+    public MasterDataChangeHistoryService(AppDbContext dbContext)
     {
         _dbContext = dbContext;
     }
 
-    public async Task<DataResponse<ProductTypeChangeHistory_Res>> GetHistoriesAsync(
-        ProductTypeChangeHistory_Req request,
+    public async Task<DataResponse<MasterDataChangeHistory_Res>> GetHistoriesAsync(
+        MasterDataChangeHistory_Req request,
         CancellationToken cancellationToken = default)
     {
-        var query = _dbContext.ProductTypeChangeHistories
+        var query = _dbContext.MasterDataChangeHistories
                               .AsNoTracking()
                               .AsQueryable();
 
-        if (request.ProductTypeId.HasValue)
+        if (request.SourceId.HasValue)
         {
-            query = query.Where(history => history.ProductTypeId == request.ProductTypeId.Value);
+            query = query.Where(history => history.SourceId == request.SourceId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Category))
+        {
+            query = query.Where(history => history.Category == request.Category);
         }
 
         if (!string.IsNullOrWhiteSpace(request.ChangeType))
@@ -48,50 +53,52 @@ public sealed class ProductTypeChangeHistoryService : IProductTypeChangeHistoryS
         var pagination = PaginationMetadata.Create(
             await query.CountAsync(cancellationToken), request.PageIndex, request.PageSize);
         var orderedHistories = QuerySorting.Apply(
-            query, request.SortBy, request.SortDir, nameof(ProductTypeChangeHistory.HistoryId),
-            [nameof(ProductTypeChangeHistory.HistoryId), nameof(ProductTypeChangeHistory.ProductTypeId),
-             nameof(ProductTypeChangeHistory.ChangeType), nameof(ProductTypeChangeHistory.ChangedBy),
-             nameof(ProductTypeChangeHistory.ChangedAt)],
-            (nameof(ProductTypeChangeHistory.ChangedAt), true),
-            (nameof(ProductTypeChangeHistory.HistoryId), true));
+            query, request.SortBy, request.SortDir, nameof(MasterDataChangeHistory.HistoryId),
+            [nameof(MasterDataChangeHistory.HistoryId), nameof(MasterDataChangeHistory.Category),
+             nameof(MasterDataChangeHistory.SourceId),
+             nameof(MasterDataChangeHistory.ChangeType), nameof(MasterDataChangeHistory.ChangedBy),
+             nameof(MasterDataChangeHistory.ChangedAt)],
+            (nameof(MasterDataChangeHistory.ChangedAt), true),
+            (nameof(MasterDataChangeHistory.HistoryId), true));
         var histories = await orderedHistories
                                    .Skip(pagination.GetOffset())
                                    .Take(pagination.PageSize)
                                    .ToListAsync(cancellationToken);
 
-        return DataResponse<ProductTypeChangeHistory_Res>.Success(
+        return DataResponse<MasterDataChangeHistory_Res>.Success(
             items: histories.Select(ToResponse).ToList(),
             pagination: pagination);
     }
 
-    public async Task<DataResponse<ProductTypeChangeHistory_Res>> GetByIdAsync(
+    public async Task<DataResponse<MasterDataChangeHistory_Res>> GetByIdAsync(
         long historyId,
         CancellationToken cancellationToken = default)
     {
-        var history = await _dbContext.ProductTypeChangeHistories
+        var history = await _dbContext.MasterDataChangeHistories
                                       .AsNoTracking()
                                       .SingleOrDefaultAsync(item => item.HistoryId == historyId, cancellationToken);
 
         return history is null
-            ? DataResponse<ProductTypeChangeHistory_Res>.Failure(404, "제품 유형 변경 이력을 찾을 수 없습니다.")
-            : DataResponse<ProductTypeChangeHistory_Res>.Success(item: ToResponse(history));
+            ? DataResponse<MasterDataChangeHistory_Res>.Failure(404, "제품 유형 변경 이력을 찾을 수 없습니다.")
+            : DataResponse<MasterDataChangeHistory_Res>.Success(item: ToResponse(history));
     }
 
-    public async Task<DataResponse<ProductTypeChangeHistory_Res>> CreateAsync(
-        ProductTypeChangeHistory_Req request,
+    public async Task<DataResponse<MasterDataChangeHistory_Res>> CreateAsync(
+        MasterDataChangeHistory_Req request,
         CancellationToken cancellationToken = default)
     {
         var validationMessage = await ValidateRequestAsync(request, cancellationToken);
         if (validationMessage is not null)
         {
-            return DataResponse<ProductTypeChangeHistory_Res>.Failure(400, validationMessage);
+            return DataResponse<MasterDataChangeHistory_Res>.Failure(400, validationMessage);
         }
 
         try
         {
-            var history = new ProductTypeChangeHistory
+            var history = new MasterDataChangeHistory
             {
-                ProductTypeId = request.ProductTypeId!.Value,
+                Category = request.Category!,
+                SourceId = request.SourceId!.Value,
                 ChangeType = request.ChangeType!,
                 ChangedBy = request.ChangedBy!,
                 ChangedAt = request.ChangedAt ?? DateTimeOffset.UtcNow,
@@ -99,41 +106,42 @@ public sealed class ProductTypeChangeHistoryService : IProductTypeChangeHistoryS
                 AfterData = ToJsonDocument(request.AfterData)!
             };
 
-            await _dbContext.ProductTypeChangeHistories.AddAsync(history, cancellationToken);
+            await _dbContext.MasterDataChangeHistories.AddAsync(history, cancellationToken);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            return DataResponse<ProductTypeChangeHistory_Res>.Success(
+            return DataResponse<MasterDataChangeHistory_Res>.Success(
                 item: ToResponse(history),
                 responseCode: 201,
                 message: "제품 유형 변경 이력이 생성되었습니다.");
         }
         catch (JsonException)
         {
-            return DataResponse<ProductTypeChangeHistory_Res>.Failure(400, "JSON 데이터 형식이 올바르지 않습니다.");
+            return DataResponse<MasterDataChangeHistory_Res>.Failure(400, "JSON 데이터 형식이 올바르지 않습니다.");
         }
     }
 
-    public async Task<DataResponse<ProductTypeChangeHistory_Res>> UpdateAsync(
+    public async Task<DataResponse<MasterDataChangeHistory_Res>> UpdateAsync(
         long historyId,
-        ProductTypeChangeHistory_Req request,
+        MasterDataChangeHistory_Req request,
         CancellationToken cancellationToken = default)
     {
-        var history = await _dbContext.ProductTypeChangeHistories
+        var history = await _dbContext.MasterDataChangeHistories
                                       .SingleOrDefaultAsync(item => item.HistoryId == historyId, cancellationToken);
         if (history is null)
         {
-            return DataResponse<ProductTypeChangeHistory_Res>.Failure(404, "제품 유형 변경 이력을 찾을 수 없습니다.");
+            return DataResponse<MasterDataChangeHistory_Res>.Failure(404, "제품 유형 변경 이력을 찾을 수 없습니다.");
         }
 
         var validationMessage = await ValidateRequestAsync(request, cancellationToken);
         if (validationMessage is not null)
         {
-            return DataResponse<ProductTypeChangeHistory_Res>.Failure(400, validationMessage);
+            return DataResponse<MasterDataChangeHistory_Res>.Failure(400, validationMessage);
         }
 
         try
         {
-            history.ProductTypeId = request.ProductTypeId!.Value;
+            history.Category = request.Category!;
+            history.SourceId = request.SourceId!.Value;
             history.ChangeType = request.ChangeType!;
             history.ChangedBy = request.ChangedBy!;
             history.ChangedAt = request.ChangedAt ?? history.ChangedAt;
@@ -142,48 +150,59 @@ public sealed class ProductTypeChangeHistoryService : IProductTypeChangeHistoryS
 
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            return DataResponse<ProductTypeChangeHistory_Res>.Success(
+            return DataResponse<MasterDataChangeHistory_Res>.Success(
                 item: ToResponse(history),
                 message: "제품 유형 변경 이력이 수정되었습니다.");
         }
         catch (JsonException)
         {
-            return DataResponse<ProductTypeChangeHistory_Res>.Failure(400, "JSON 데이터 형식이 올바르지 않습니다.");
+            return DataResponse<MasterDataChangeHistory_Res>.Failure(400, "JSON 데이터 형식이 올바르지 않습니다.");
         }
     }
 
-    public async Task<DataResponse<ProductTypeChangeHistory_Res>> DeleteAsync(
+    public async Task<DataResponse<MasterDataChangeHistory_Res>> DeleteAsync(
         long historyId,
         CancellationToken cancellationToken = default)
     {
-        var history = await _dbContext.ProductTypeChangeHistories
+        var history = await _dbContext.MasterDataChangeHistories
                                       .SingleOrDefaultAsync(item => item.HistoryId == historyId, cancellationToken);
         if (history is null)
         {
-            return DataResponse<ProductTypeChangeHistory_Res>.Failure(404, "제품 유형 변경 이력을 찾을 수 없습니다.");
+            return DataResponse<MasterDataChangeHistory_Res>.Failure(404, "제품 유형 변경 이력을 찾을 수 없습니다.");
         }
 
-        _dbContext.ProductTypeChangeHistories.Remove(history);
+        _dbContext.MasterDataChangeHistories.Remove(history);
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        return DataResponse<ProductTypeChangeHistory_Res>.Success(
+        return DataResponse<MasterDataChangeHistory_Res>.Success(
             message: "제품 유형 변경 이력이 삭제되었습니다.");
     }
 
     private async Task<string?> ValidateRequestAsync(
-        ProductTypeChangeHistory_Req request,
+        MasterDataChangeHistory_Req request,
         CancellationToken cancellationToken)
     {
-        if (!request.ProductTypeId.HasValue)
+        if (request.Category is not ("product" or "product_type" or "process"))
         {
-            return "제품 유형 ID는 필수입니다.";
+            return "Category는 product, product_type 또는 process여야 합니다.";
         }
 
-        if (!await _dbContext.ProductTypes.AnyAsync(
-                productType => productType.ProductTypeId == request.ProductTypeId.Value,
-                cancellationToken))
+        if (!request.SourceId.HasValue)
         {
-            return "제품 유형을 찾을 수 없습니다.";
+            return "SourceId는 필수입니다.";
+        }
+
+        var hasReference = request.Category switch
+        {
+            "product" => await _dbContext.Products.AnyAsync(item => item.ProductId == request.SourceId.Value, cancellationToken),
+            "product_type" => await _dbContext.ProductTypes.AnyAsync(item => item.ProductTypeId == request.SourceId.Value, cancellationToken),
+            "process" => await _dbContext.Processes.AnyAsync(item => item.ProcessId == request.SourceId.Value, cancellationToken),
+            _ => false
+        };
+
+        if (!hasReference)
+        {
+            return "Category에 해당하는 마스터 데이터를 찾을 수 없습니다.";
         }
 
         if (request.ChangeType is not ("created" or "updated"))
@@ -214,26 +233,25 @@ public sealed class ProductTypeChangeHistoryService : IProductTypeChangeHistoryS
         return null;
     }
 
-    private static JsonDocument? ToJsonDocument(ProductType? productType)
+    private static JsonDocument? ToJsonDocument(JsonDocument? data)
     {
-        return productType is null
+        return data is null
             ? null
-            : JsonSerializer.SerializeToDocument(productType);
+            : JsonDocument.Parse(data.RootElement.GetRawText());
     }
 
-    private static ProductTypeChangeHistory_Res ToResponse(ProductTypeChangeHistory history)
+    private static MasterDataChangeHistory_Res ToResponse(MasterDataChangeHistory history)
     {
-        return new ProductTypeChangeHistory_Res
+        return new MasterDataChangeHistory_Res
         {
             HistoryId = history.HistoryId,
-            ProductTypeId = history.ProductTypeId,
+            Category = history.Category,
+            SourceId = history.SourceId,
             ChangeType = history.ChangeType,
             ChangedBy = history.ChangedBy,
             ChangedAt = history.ChangedAt,
-            BeforeData = history.BeforeData is null
-                ? null
-                : JsonSerializer.Deserialize<ProductType>(history.BeforeData.RootElement.GetRawText()),
-            AfterData = JsonSerializer.Deserialize<ProductType>(history.AfterData.RootElement.GetRawText())!
+            BeforeData = history.BeforeData,
+            AfterData = history.AfterData
         };
     }
 }

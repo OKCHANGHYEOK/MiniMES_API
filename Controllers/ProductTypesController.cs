@@ -15,7 +15,7 @@ public sealed class ProductTypesController : ControllerBase
         _productTypeService = productTypeService;
     }
 
-    // 전체 조회
+    // ?�체 조회
     [HttpGet]
     public async Task<IActionResult> GetProductTypes([FromQuery] ProductType_Req request, CancellationToken cancellationToken)
     {
@@ -23,7 +23,7 @@ public sealed class ProductTypesController : ControllerBase
         return ret.IsSuccess ? Ok(ret) : StatusCode(ret.ResponseCode, ret);
     }
 
-    // 단건 조회
+    // ?�건 조회
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetProductType(int id, CancellationToken cancellationToken)
     {
@@ -31,7 +31,7 @@ public sealed class ProductTypesController : ControllerBase
         return ret.IsSuccess ? Ok(ret) : StatusCode(ret.ResponseCode, ret);
     }
 
-    // 등록
+    // ?�록
     [HttpPost]
     public async Task<IActionResult> CreateProductType([FromBody] ProductType_Req request, CancellationToken cancellationToken)
     {
@@ -41,7 +41,7 @@ public sealed class ProductTypesController : ControllerBase
             : StatusCode(ret.ResponseCode, ret);
     }
 
-    // 수정
+    // ?�정
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateProductType([FromBody] ProductType_Req request, int id, CancellationToken cancellationToken)
     {
@@ -50,7 +50,7 @@ public sealed class ProductTypesController : ControllerBase
         return ret.IsSuccess ? Ok(ret) : StatusCode(ret.ResponseCode, ret);
     }
 
-    // 삭제
+    // ??��
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteProductType(int id, CancellationToken cancellationToken)
     {
@@ -59,3 +59,4 @@ public sealed class ProductTypesController : ControllerBase
         return ret.IsSuccess ? Ok(ret) : StatusCode(ret.ResponseCode, ret);
     }
 }
+

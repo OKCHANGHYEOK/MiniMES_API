@@ -1,4 +1,4 @@
-﻿using MiniMES_API.DTOs;
+using MiniMES_API.DTOs;
 
 namespace MiniMES_API.Entities;
 
@@ -27,3 +27,4 @@ public class BaseEntity
         return item;
     }
 }
+
