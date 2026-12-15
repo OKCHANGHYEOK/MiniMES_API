@@ -10,6 +10,12 @@ public class BaseDTO
     public int PageIndex { get; set; } = 1;
     public int PageSize { get; set; } = PaginationMetadata.DefaultPageSize;
 
+    public int? CreatedBy { get; set; }
+    public string? CreatedByName { get; set; }
+    public DateTimeOffset? CreatedAt { get; set; }
+    public int? UpdatedBy { get; set; }
+    public string? UpdatedByName { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
 
     public T? ToEntity<T>() where T : BaseEntity, new()
     {

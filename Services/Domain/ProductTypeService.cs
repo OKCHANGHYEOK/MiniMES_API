@@ -58,11 +58,27 @@ public sealed class ProductTypeService : IProductTypeService
                                                                          nameof(ProductType.ProductTypeName), nameof(ProductType.ProductTypeDescription), nameof(ProductType.IsActive)],
                                                      defaultSortFields: (nameof(ProductType.ProductTypeId), false));
 
-        var productTypes = await orderedProductTypes.Skip(pagination.GetOffset())
-                                                    .Take(pagination.PageSize)
-                                                    .ToListAsync(cancellationToken);
+        var productTypes = await (
+            from productType in orderedProductTypes.Skip(pagination.GetOffset()).Take(pagination.PageSize)
+            join createdUser in _dbContext.CompanyUsers.AsNoTracking() on productType.CreatedBy equals (int?)createdUser.CompanyUserId into createdUsers
+            from createdUser in createdUsers.DefaultIfEmpty() join updatedUser in _dbContext.CompanyUsers.AsNoTracking() on productType.UpdatedBy equals (int?)updatedUser.CompanyUserId into updatedUsers
+            from updatedUser in updatedUsers.DefaultIfEmpty()
+            select new
+            {
+                ProductType = productType,
+                CreatedByName = createdUser != null ? createdUser.UserName : null,
+                UpdatedByName = updatedUser != null ? updatedUser.UserName : null
+            }).ToListAsync(cancellationToken);
 
-        return DataResponse<ProductType_Res>.Success(items: productTypes.Select(x => x.ToResponse<ProductType_Res>()!).ToList(), pagination: pagination);
+        var responses = productTypes.Select(item =>
+        {
+            var response = item.ProductType.ToResponse<ProductType_Res>()!;
+            response.CreatedByName = item.CreatedByName;
+            response.UpdatedByName = item.UpdatedByName;
+            return response;
+        }).ToList();
+
+        return DataResponse<ProductType_Res>.Success(items: responses, pagination: pagination);
     }
 
     public async Task<DataResponse<ProductType_Res>> GetByIdAsync(int productTypeId, CancellationToken cancellationToken = default)
@@ -76,11 +92,20 @@ public sealed class ProductTypeService : IProductTypeService
 
     public async Task<DataResponse<ProductType_Res>> CreateAsync(ProductType_Req request, CancellationToken cancellationToken = default)
     {
-        var item = request.ToEntity<ProductType>();        
+        var user = _authenticatedUserService.GetUser();
+        if (user is null)
+        {
+            return DataResponse<ProductType_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
+        }
+
+        var item = request.ToEntity<ProductType>();
         if (item is null)
         {
             return DataResponse<ProductType_Res>.Failure(400, "상품 유형 정보를 생성할 수 없습니다.");
         }
+
+        item.CreatedBy = user.CompanyUserId;
+        item.UpdatedBy = null;
 
         try
         {
@@ -112,6 +137,12 @@ public sealed class ProductTypeService : IProductTypeService
 
     public async Task<DataResponse<ProductType_Res>> UpdateAsync(int productTypeId, ProductType_Req request, CancellationToken cancellationToken = default)
     {
+        var user = _authenticatedUserService.GetUser();
+        if (user is null)
+        {
+            return DataResponse<ProductType_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
+        }
+
         var newItem = request.ToEntity<ProductType>();
         if (newItem is null)
             return DataResponse<ProductType_Res>.Failure(400, "상품 유형 정보를 수정할 수 없습니다.");
@@ -135,6 +166,9 @@ public sealed class ProductTypeService : IProductTypeService
         };
 
         EntityMapper.Map(oldItem, newItem);
+        oldItem.CreatedBy = beforeData.CreatedBy;
+        oldItem.UpdatedBy = user.CompanyUserId;
+        oldItem.UpdatedAt = DateTimeOffset.UtcNow;
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         var history = new ProductTypeChangeHistory
@@ -156,6 +190,12 @@ public sealed class ProductTypeService : IProductTypeService
 
     public async Task<DataResponse<ProductType_Res>> DeleteAsync(int productTypeId, CancellationToken cancellationToken = default)
     {
+        var user = _authenticatedUserService.GetUser();
+        if (user is null)
+        {
+            return DataResponse<ProductType_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
+        }
+
         try
         {
             await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);

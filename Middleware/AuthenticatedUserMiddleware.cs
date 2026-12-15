@@ -24,8 +24,8 @@ public sealed class AuthenticatedUserMiddleware
                 var companyIdClaim = context.User.FindFirstValue("CompanyId");
                 var companyUserIdClaim = context.User.FindFirstValue("CompanyUserId");
 
-                if (!long.TryParse(companyIdClaim, out var companyId) ||
-                    !long.TryParse(companyUserIdClaim, out var companyUserId))
+                if (!int.TryParse(companyIdClaim, out var companyId) ||
+                    !int.TryParse(companyUserIdClaim, out var companyUserId))
                 {
                     context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                     return;

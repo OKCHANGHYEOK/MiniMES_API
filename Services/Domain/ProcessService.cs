@@ -3,16 +3,19 @@ using MiniMES_API.Common;
 using MiniMES_API.DTOs;
 using MiniMES_API.Entities;
 using MiniMES_API.Infrastructure;
+using MiniMES_API.Services.Authentication;
 
 namespace MiniMES_API.Services.Domain;
 
 public sealed class ProcessService : IProcessService
 {
     private readonly AppDbContext _dbContext;
+    private readonly IAuthenticatedUserService _authenticatedUserService;
 
-    public ProcessService(AppDbContext dbContext)
+    public ProcessService(AppDbContext dbContext, IAuthenticatedUserService authenticatedUserService)
     {
         _dbContext = dbContext;
+        _authenticatedUserService = authenticatedUserService;
     }
 
     public async Task<DataResponse<Process_Res>> GetProcessesAsync(Process_Req request, CancellationToken cancellationToken = default)
@@ -45,13 +48,31 @@ public sealed class ProcessService : IProcessService
             [nameof(Process.ProcessId), nameof(Process.ProcessCode), nameof(Process.ProcessName),
              nameof(Process.ProcessDescription), nameof(Process.IsActive)],
             (nameof(Process.ProcessId), false));
-        var processes = await orderedProcesses
-                                   .Skip(pagination.GetOffset())
-                                   .Take(pagination.PageSize)
-                                   .ToListAsync(cancellationToken);
+        var processes = await (
+            from process in orderedProcesses.Skip(pagination.GetOffset()).Take(pagination.PageSize)
+            join createdUser in _dbContext.CompanyUsers.AsNoTracking()
+                on process.CreatedBy equals (int?)createdUser.CompanyUserId into createdUsers
+            from createdUser in createdUsers.DefaultIfEmpty()
+            join updatedUser in _dbContext.CompanyUsers.AsNoTracking()
+                on process.UpdatedBy equals (int?)updatedUser.CompanyUserId into updatedUsers
+            from updatedUser in updatedUsers.DefaultIfEmpty()
+            select new
+            {
+                Process = process,
+                CreatedByName = createdUser != null ? createdUser.UserName : null,
+                UpdatedByName = updatedUser != null ? updatedUser.UserName : null
+            }).ToListAsync(cancellationToken);
+
+        var responses = processes.Select(item =>
+        {
+            var response = item.Process.ToResponse<Process_Res>()!;
+            response.CreatedByName = item.CreatedByName;
+            response.UpdatedByName = item.UpdatedByName;
+            return response;
+        }).ToList();
 
         return DataResponse<Process_Res>.Success(
-            items: processes.Select(process => process.ToResponse<Process_Res>()!).ToList(),
+            items: responses,
             pagination: pagination);
     }
 
@@ -69,6 +90,12 @@ public sealed class ProcessService : IProcessService
 
     public async Task<DataResponse<Process_Res>> CreateAsync(Process_Req request, CancellationToken cancellationToken = default)
     {
+        var user = _authenticatedUserService.GetUser();
+        if (user is null)
+        {
+            return DataResponse<Process_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
+        }
+
         if (string.IsNullOrWhiteSpace(request.ProcessName))
         {
             return DataResponse<Process_Res>.Failure(400, "공정명은 필수입니다.");
@@ -85,6 +112,8 @@ public sealed class ProcessService : IProcessService
             return DataResponse<Process_Res>.Failure(400, "공정 정보를 생성할 수 없습니다.");
         }
 
+        process.CreatedBy = user.CompanyUserId;
+        process.UpdatedBy = null;
         process.CreatedAt = DateTimeOffset.UtcNow;
         _dbContext.Processes.Add(process);
 
@@ -98,6 +127,12 @@ public sealed class ProcessService : IProcessService
 
     public async Task<DataResponse<Process_Res>> UpdateAsync(int processId, Process_Req request, CancellationToken cancellationToken = default)
     {
+        var user = _authenticatedUserService.GetUser();
+        if (user is null)
+        {
+            return DataResponse<Process_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
+        }
+
         if (string.IsNullOrWhiteSpace(request.ProcessName))
         {
             return DataResponse<Process_Res>.Failure(400, "공정명은 필수입니다.");
@@ -120,6 +155,7 @@ public sealed class ProcessService : IProcessService
         process.ProcessName = request.ProcessName;
         process.ProcessDescription = request.ProcessDescription;
         process.IsActive = request.IsActive;
+        process.UpdatedBy = user.CompanyUserId;
         process.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -131,6 +167,12 @@ public sealed class ProcessService : IProcessService
 
     public async Task<DataResponse<Process_Res>> DeleteAsync(int processId, CancellationToken cancellationToken = default)
     {
+        var user = _authenticatedUserService.GetUser();
+        if (user is null)
+        {
+            return DataResponse<Process_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
+        }
+
         var process = await _dbContext.Processes
                                       .SingleOrDefaultAsync(current => current.ProcessId == processId,
                                                             cancellationToken);

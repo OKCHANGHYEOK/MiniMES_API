@@ -3,16 +3,19 @@ using MiniMES_API.Common;
 using MiniMES_API.DTOs;
 using MiniMES_API.Entities;
 using MiniMES_API.Infrastructure;
+using MiniMES_API.Services.Authentication;
 
 namespace MiniMES_API.Services.Domain;
 
 public sealed class ProductService : IProductService
 {
     private readonly AppDbContext _dbContext;
+    private readonly IAuthenticatedUserService _authenticatedUserService;
 
-    public ProductService(AppDbContext dbContext)
+    public ProductService(AppDbContext dbContext, IAuthenticatedUserService authenticatedUserService)
     {
         _dbContext = dbContext;
+        _authenticatedUserService = authenticatedUserService;
     }
 
     public async Task<DataResponse<Product_Res>> GetProductsAsync(Product_Req request, CancellationToken cancellationToken = default)
@@ -59,13 +62,31 @@ public sealed class ProductService : IProductService
 
         orderedProducts = orderedProducts.ThenBy(product => product.ProductId);
 
-        var products = await orderedProducts
-                                  .Skip(pagination.GetOffset())
-                                  .Take(pagination.PageSize)
-                                  .ToListAsync(cancellationToken);
+        var products = await (
+            from product in orderedProducts.Skip(pagination.GetOffset()).Take(pagination.PageSize)
+            join createdUser in _dbContext.CompanyUsers.AsNoTracking()
+                on product.CreatedBy equals (int?)createdUser.CompanyUserId into createdUsers
+            from createdUser in createdUsers.DefaultIfEmpty()
+            join updatedUser in _dbContext.CompanyUsers.AsNoTracking()
+                on product.UpdatedBy equals (int?)updatedUser.CompanyUserId into updatedUsers
+            from updatedUser in updatedUsers.DefaultIfEmpty()
+            select new
+            {
+                Product = product,
+                CreatedByName = createdUser != null ? createdUser.UserName : null,
+                UpdatedByName = updatedUser != null ? updatedUser.UserName : null
+            }).ToListAsync(cancellationToken);
+
+        var responses = products.Select(item =>
+        {
+            var response = item.Product.ToResponse<Product_Res>()!;
+            response.CreatedByName = item.CreatedByName;
+            response.UpdatedByName = item.UpdatedByName;
+            return response;
+        }).ToList();
 
         return DataResponse<Product_Res>.Success(
-            items: products.Select(product => product.ToResponse<Product_Res>()!).ToList(),
+            items: responses,
             pagination: pagination);
     }
 
@@ -133,10 +154,18 @@ public sealed class ProductService : IProductService
 
     public async Task<DataResponse<Product_Res>> CreateAsync(Product_Req request, CancellationToken cancellationToken = default)
     {
+        var user = _authenticatedUserService.GetUser();
+        if (user is null)
+        {
+            return DataResponse<Product_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
+        }
+
         var product = request.ToEntity<Product>();
         if (product is null)
             return DataResponse<Product_Res>.Failure(400, "상품 정보를 생성할 수 없습니다.");
 
+        product.CreatedBy = user.CompanyUserId;
+        product.UpdatedBy = null;
         _dbContext.Products.Add(product);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
@@ -146,6 +175,12 @@ public sealed class ProductService : IProductService
 
     public async Task<DataResponse<Product_Res>> UpdateAsync(int productId, Product_Req request, CancellationToken cancellationToken = default)
     {
+        var user = _authenticatedUserService.GetUser();
+        if (user is null)
+        {
+            return DataResponse<Product_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
+        }
+
         var existingProduct = await _dbContext.Products
                                               .SingleOrDefaultAsync(current => current.ProductId == productId, cancellationToken);
 
@@ -158,7 +193,11 @@ public sealed class ProductService : IProductService
         if (product is null)
             return DataResponse<Product_Res>.Failure(400, "상품 정보를 수정할 수 없습니다.");
         
+        var createdBy = existingProduct.CreatedBy;
         EntityMapper.Map(existingProduct, product);
+        existingProduct.CreatedBy = createdBy;
+        existingProduct.UpdatedBy = user.CompanyUserId;
+        existingProduct.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
@@ -167,6 +206,12 @@ public sealed class ProductService : IProductService
 
     public async Task<DataResponse<Product_Res>> DeleteAsync(int productId, CancellationToken cancellationToken = default)
     {
+        var user = _authenticatedUserService.GetUser();
+        if (user is null)
+        {
+            return DataResponse<Product_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
+        }
+
         var product = await _dbContext.Products.SingleOrDefaultAsync(current => current.ProductId == productId, cancellationToken);
 
         if (product is null)
@@ -175,7 +220,6 @@ public sealed class ProductService : IProductService
         }
 
         _dbContext.Products.Remove(product);
-        
         await _dbContext.SaveChangesAsync(cancellationToken);
 
         return DataResponse<Product_Res>.Success(message: "상품이 삭제되었습니다.");
