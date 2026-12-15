@@ -7,6 +7,7 @@ public sealed class Product : BaseEntity
     public string ProductCode { get; set; } = string.Empty;
     public string ProductName { get; set; } = string.Empty;
     public string? ProductMaterial { get; set; }
+    public string? ProductDescription { get; set; }
     public decimal? ProductWidth { get; set; }
     public decimal? ProductHeight { get; set; }
     public decimal? ProductWeight { get; set; }

@@ -21,6 +21,9 @@ public class ProductModelBuilder : IEntityModelBuilder
                   .HasMaxLength(200)
                   .IsRequired();
 
+            entity.Property(product => product.ProductDescription)
+                  .HasColumnType("text");
+
             entity.Property(product => product.ProductWidth).HasPrecision(10, 2);
             entity.Property(product => product.ProductHeight).HasPrecision(10, 2);
             entity.Property(product => product.ProductWeight).HasPrecision(10, 2);
