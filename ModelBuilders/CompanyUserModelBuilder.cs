@@ -24,6 +24,8 @@ public class CompanyUserModelBuilder : IEntityModelBuilder
             entity.Property(companyUser => companyUser.UserName)
                   .HasMaxLength(100)
                   .IsRequired();
+            entity.Ignore(companyUser => companyUser.CreatedBy);
+            entity.Ignore(companyUser => companyUser.UpdatedBy);
             entity.Property(companyUser => companyUser.CreatedAt)
                   .HasDefaultValueSql("CURRENT_TIMESTAMP")
                   .IsRequired();

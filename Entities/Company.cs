@@ -28,10 +28,6 @@ public class Company : BaseEntity
     public string? Website { get; set; }
 
     // 관리 정보
-    public bool IsActive { get; set; } = true;
     public string? Description { get; set; }
-
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
 }
 

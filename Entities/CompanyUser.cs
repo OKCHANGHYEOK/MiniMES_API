@@ -29,12 +29,8 @@ public class CompanyUser : BaseEntity
     public DateOnly? ResignationDate { get; set; }
 
     // 계정 관리 정보
-    public bool IsActive { get; set; } = true;
     public DateTime? LastLoginAt { get; set; }
     public string? Description { get; set; }
-
-    public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; set; }
 
     // Navigation Property
     public Company Company { get; set; } = null!;

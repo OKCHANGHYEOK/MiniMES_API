@@ -4,6 +4,12 @@ namespace MiniMES_API.Entities;
 
 public class BaseEntity
 {
+    public DateTimeOffset CreatedAt { get; set; }
+    public int CreatedBy { get; set; }
+    public DateTimeOffset? UpdatedAt { get; set; }
+    public int? UpdatedBy { get; set; }
+    public bool IsActive { get; set; } = true;
+
     public T? ToResponse<T>() where T : BaseDTO, new()
     {
         var props = typeof(T).GetProperties();

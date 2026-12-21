@@ -29,6 +29,12 @@ public class CommonCodeModelBuilder : IEntityModelBuilder
             entity.Property(commonCode => commonCode.SortOrder)
                   .HasDefaultValue(0)
                   .IsRequired();
+
+            entity.Ignore(commonCode => commonCode.CreatedBy);
+            entity.Ignore(commonCode => commonCode.CreatedAt);
+            entity.Ignore(commonCode => commonCode.UpdatedBy);
+            entity.Ignore(commonCode => commonCode.UpdatedAt);
+            entity.Ignore(commonCode => commonCode.IsActive);
         });
     }
 }

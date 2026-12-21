@@ -150,7 +150,7 @@ public sealed class CompanyUserService : ICompanyUserService
         user.ResignationDate = updatedUser.ResignationDate;
         user.IsActive = updatedUser.IsActive;
         user.Description = updatedUser.Description;
-        user.UpdatedAt = DateTime.UtcNow;
+        user.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
         return DataResponse<CompanyUser_Res>.Success(user.ToResponse<CompanyUser_Res>(), message: "회사 사용자가 수정되었습니다.");

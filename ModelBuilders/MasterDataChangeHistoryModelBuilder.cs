@@ -60,6 +60,12 @@ public sealed class MasterDataChangeHistoryModelBuilder : IEntityModelBuilder
                 history.HistoryId
             })
             .HasDatabaseName("idx_master_data_change_history_changed_at");
+
+            entity.Ignore(history => history.CreatedBy);
+            entity.Ignore(history => history.CreatedAt);
+            entity.Ignore(history => history.UpdatedBy);
+            entity.Ignore(history => history.UpdatedAt);
+            entity.Ignore(history => history.IsActive);
         });
     }
 }

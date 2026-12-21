@@ -14,9 +14,4 @@ public sealed class Product : BaseEntity
     public decimal? ProductThickness { get; set; }
     public decimal? ProductUnitCost { get; set; }
     public byte[]? ProductImage { get; set; }
-    public int? CreatedBy { get; set; }
-    public DateTimeOffset CreatedAt { get; set; }
-    public DateTimeOffset? UpdatedAt { get; set; }
-    public int? UpdatedBy { get; set; }
-    public bool IsActive { get; set; }
 }

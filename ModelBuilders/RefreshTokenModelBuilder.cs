@@ -41,6 +41,11 @@ public class RefreshTokenModelBuilder : IEntityModelBuilder
                   .WithMany()
                   .HasForeignKey(refreshToken => refreshToken.ReplacedByTokenId)
                   .OnDelete(DeleteBehavior.SetNull);
+
+            entity.Ignore(refreshToken => refreshToken.CreatedBy);
+            entity.Ignore(refreshToken => refreshToken.UpdatedBy);
+            entity.Ignore(refreshToken => refreshToken.UpdatedAt);
+            entity.Ignore(refreshToken => refreshToken.IsActive);
         });
     }
 }

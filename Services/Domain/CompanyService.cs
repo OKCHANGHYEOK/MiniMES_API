@@ -121,7 +121,7 @@ public sealed class CompanyService : ICompanyService
         company.Website = updatedCompany.Website;
         company.IsActive = updatedCompany.IsActive;
         company.Description = updatedCompany.Description;
-        company.UpdatedAt = DateTime.UtcNow;
+        company.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _dbContext.SaveChangesAsync(cancellationToken);
         return DataResponse<Company_Res>.Success(company.ToResponse<Company_Res>(), message: "회사가 수정되었습니다.");

@@ -22,6 +22,8 @@ public class CompanyModelBuilder : IEntityModelBuilder
                   .IsRequired();
             entity.Property(company => company.BusinessNumber)
                   .HasMaxLength(20);
+            entity.Ignore(company => company.CreatedBy);
+            entity.Ignore(company => company.UpdatedBy);
             entity.Property(company => company.CreatedAt)
                   .HasDefaultValueSql("CURRENT_TIMESTAMP")
                   .IsRequired();
