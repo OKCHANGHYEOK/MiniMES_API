@@ -22,7 +22,7 @@ public sealed class ProductsController : ControllerBase
         return ret.IsSuccess ? Ok(ret) : StatusCode(ret.ResponseCode, ret);
     }
 
-    // ?�건 조회
+    // 단건 조회
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetProduct(int id, CancellationToken cancellationToken)
     {
@@ -37,7 +37,7 @@ public sealed class ProductsController : ControllerBase
         return ret.IsSuccess ? Ok(ret) : StatusCode(ret.ResponseCode, ret);
     }
 
-    // ?�록
+    // 등록
     [HttpPost]
     public async Task<IActionResult> CreateProduct([FromBody] Product_Req request, CancellationToken cancellationToken)
     {
@@ -47,7 +47,7 @@ public sealed class ProductsController : ControllerBase
             : StatusCode(ret.ResponseCode, ret);
     }
 
-    // ?�정
+    // 수정
     [HttpPut("{id:int}")]
     public async Task<IActionResult> UpdateProduct([FromBody] Product_Req request, int id, CancellationToken cancellationToken)
     {
@@ -56,7 +56,7 @@ public sealed class ProductsController : ControllerBase
         return ret.IsSuccess ? Ok(ret) : StatusCode(ret.ResponseCode, ret);
     }
 
-    // ??��
+    // 삭제
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteProduct(int id, CancellationToken cancellationToken)
     {
