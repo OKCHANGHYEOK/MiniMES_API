@@ -23,6 +23,7 @@ public class Product_Req : ProductDTO
 public class Product_Res : ProductDTO
 {
     public int ProductId { get; set; }
+    public string ProductTypeName { get; set; } = string.Empty;
 }
 
 // 제품 이미지 반환용 응답

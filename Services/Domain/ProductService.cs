@@ -65,30 +65,33 @@ public sealed class ProductService : IProductService
 
         var products = await (
             from product in orderedProducts.Skip(pagination.GetOffset()).Take(pagination.PageSize)
-            join createdUser in _dbContext.CompanyUsers.AsNoTracking()
-                on product.CreatedBy equals (int?)createdUser.CompanyUserId into createdUsers
+            join createdUser in _dbContext.CompanyUsers.AsNoTracking() on product.CreatedBy equals (int?)createdUser.CompanyUserId into createdUsers
             from createdUser in createdUsers.DefaultIfEmpty()
-            join updatedUser in _dbContext.CompanyUsers.AsNoTracking()
-                on product.UpdatedBy equals (int?)updatedUser.CompanyUserId into updatedUsers
+            join updatedUser in _dbContext.CompanyUsers.AsNoTracking() on product.UpdatedBy equals (int?)updatedUser.CompanyUserId into updatedUsers
             from updatedUser in updatedUsers.DefaultIfEmpty()
+            join productType in _dbContext.ProductTypes.AsNoTracking() on product.ProductTypeId equals productType.ProductTypeId into productTypes
+            from productType in productTypes.DefaultIfEmpty()
             select new
             {
                 Product = product,
                 CreatedByName = createdUser != null ? createdUser.UserName : null,
-                UpdatedByName = updatedUser != null ? updatedUser.UserName : null
+                UpdatedByName = updatedUser != null ? updatedUser.UserName : null,
+                ProductTypeName = productType != null ? productType.ProductTypeName : null
             }).ToListAsync(cancellationToken);
 
         var responses = products.Select(item =>
         {
             var response = item.Product.ToResponse<Product_Res>()!;
+
             response.CreatedByName = item.CreatedByName;
             response.UpdatedByName = item.UpdatedByName;
+            response.ProductTypeName = item.ProductTypeName;
+            
             return response;
+
         }).ToList();
 
-        return DataResponse<Product_Res>.Success(
-            items: responses,
-            pagination: pagination);
+        return DataResponse<Product_Res>.Success(items: responses, pagination: pagination);
     }
 
     public async Task<DataResponse<Product_Res>> GetByIdAsync(int productId, CancellationToken cancellationToken = default)
@@ -131,8 +134,8 @@ public sealed class ProductService : IProductService
                                            (product.ProductMaterial != null && product.ProductMaterial.Contains(request.keyword)));
         }
 
-        var pagination = PaginationMetadata.Create(
-            await query.CountAsync(cancellationToken), request.PageIndex, request.PageSize);
+        var pagination = PaginationMetadata.Create(await query.CountAsync(cancellationToken), request.PageIndex, request.PageSize);
+
         var orderedImages = QuerySorting.Apply(
             query, request.SortBy, request.SortDir, nameof(Product.ProductId),
             [nameof(Product.ProductId), nameof(Product.ProductTypeId), nameof(Product.ProductCode),
@@ -140,6 +143,7 @@ public sealed class ProductService : IProductService
              nameof(Product.ProductHeight), nameof(Product.ProductWeight), nameof(Product.ProductThickness),
              nameof(Product.ProductUnitCost), nameof(Product.IsActive)],
             (nameof(Product.ProductId), false));
+
         var images = await orderedImages
                                 .Skip(pagination.GetOffset())
                                 .Take(pagination.PageSize)
