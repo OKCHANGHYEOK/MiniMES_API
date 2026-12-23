@@ -42,20 +42,19 @@ public sealed class ProcessService : IProcessService
                                            (process.ProcessDescription != null && process.ProcessDescription.Contains(request.keyword)));
         }
 
-        var pagination = PaginationMetadata.Create(
-            await query.CountAsync(cancellationToken), request.PageIndex, request.PageSize);
+        var pagination = PaginationMetadata.Create(await query.CountAsync(cancellationToken), request.PageIndex, request.PageSize);
+        
         var orderedProcesses = QuerySorting.Apply(
             query, request.SortBy, request.SortDir, nameof(Process.ProcessId),
             [nameof(Process.ProcessId), nameof(Process.ProcessCode), nameof(Process.ProcessName),
              nameof(Process.ProcessDescription), nameof(Process.IsActive)],
             (nameof(Process.ProcessId), false));
+
         var processes = await (
             from process in orderedProcesses.Skip(pagination.GetOffset()).Take(pagination.PageSize)
-            join createdUser in _dbContext.CompanyUsers.AsNoTracking()
-                on process.CreatedBy equals (int?)createdUser.CompanyUserId into createdUsers
+            join createdUser in _dbContext.CompanyUsers.AsNoTracking() on process.CreatedBy equals (int?)createdUser.CompanyUserId into createdUsers
             from createdUser in createdUsers.DefaultIfEmpty()
-            join updatedUser in _dbContext.CompanyUsers.AsNoTracking()
-                on process.UpdatedBy equals (int?)updatedUser.CompanyUserId into updatedUsers
+            join updatedUser in _dbContext.CompanyUsers.AsNoTracking() on process.UpdatedBy equals (int?)updatedUser.CompanyUserId into updatedUsers
             from updatedUser in updatedUsers.DefaultIfEmpty()
             select new
             {
@@ -72,9 +71,7 @@ public sealed class ProcessService : IProcessService
             return response;
         }).ToList();
 
-        return DataResponse<Process_Res>.Success(
-            items: responses,
-            pagination: pagination);
+        return DataResponse<Process_Res>.Success(items: responses, pagination: pagination);
     }
 
     public async Task<DataResponse<Process_Res>> GetByIdAsync(int processId, CancellationToken cancellationToken = default)
@@ -116,6 +113,7 @@ public sealed class ProcessService : IProcessService
         process.CreatedBy = user.CompanyUserId;
         process.UpdatedBy = null;
         process.CreatedAt = DateTimeOffset.UtcNow;
+
         _dbContext.Processes.Add(process);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
