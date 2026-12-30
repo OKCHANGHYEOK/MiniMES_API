@@ -12,6 +12,7 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductProcess> ProductProcesses => Set<ProductProcess>();
     public DbSet<ProductType> ProductTypes => Set<ProductType>();
     public DbSet<CommonCode> CommonCodes => Set<CommonCode>();
     public DbSet<Company> Companies => Set<Company>();
@@ -25,6 +26,7 @@ public class AppDbContext : DbContext
         base.OnModelCreating(modelBuilder);
 
         ProductModelBuilder.SetModelBuilder(modelBuilder);
+        ProductProcessModelBuilder.SetModelBuilder(modelBuilder);
         ProductTypeModelBuilder.SetModelBuilder(modelBuilder);
         CommonCodeModelBuilder.SetModelBuilder(modelBuilder);
         CompanyModelBuilder.SetModelBuilder(modelBuilder);

@@ -13,5 +13,6 @@ public sealed class Product : BaseEntity
     public decimal? ProductWeight { get; set; }
     public decimal? ProductThickness { get; set; }
     public decimal? ProductUnitCost { get; set; }
+    public bool UsesProcess { get; set; }
     public byte[]? ProductImage { get; set; }
 }

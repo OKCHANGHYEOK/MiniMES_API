@@ -1,6 +1,6 @@
 namespace MiniMES_API.DTOs;
 
-public class ProductTypeDTO : BaseDTO
+public class ProductTypeDTO : BaseDTOWithUserInfo
 {
     public string ProductTypeCode { get; set; } = string.Empty;
     public string ProductTypeName { get; set; } = string.Empty;

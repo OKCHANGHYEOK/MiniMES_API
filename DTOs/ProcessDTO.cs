@@ -1,6 +1,6 @@
 namespace MiniMES_API.DTOs;
 
-public class ProcessDTO : BaseDTO
+public class ProcessDTO : BaseDTOWithUserInfo
 {
     public string? ProcessCode { get; set; }
     public string ProcessName { get; set; } = string.Empty;

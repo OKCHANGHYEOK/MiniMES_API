@@ -12,11 +12,16 @@ public sealed class ProductService : IProductService
 {
     private readonly AppDbContext _dbContext;
     private readonly IAuthenticatedUserService _authenticatedUserService;
+    private readonly IProductProcessService _productProcessService;
 
-    public ProductService(AppDbContext dbContext, IAuthenticatedUserService authenticatedUserService)
+    public ProductService(
+        AppDbContext dbContext,
+        IAuthenticatedUserService authenticatedUserService,
+        IProductProcessService productProcessService)
     {
         _dbContext = dbContext;
         _authenticatedUserService = authenticatedUserService;
+        _productProcessService = productProcessService;
     }
 
     public async Task<DataResponse<Product_Res>> GetProductsAsync(Product_Req request, CancellationToken cancellationToken = default)
@@ -101,9 +106,14 @@ public sealed class ProductService : IProductService
                                       .SingleOrDefaultAsync(current => current.ProductId == productId,
                                                             cancellationToken);
 
-        return product is null
-            ? DataResponse<Product_Res>.Failure(404, "상품을 찾을 수 없습니다.")
-            : DataResponse<Product_Res>.Success(item: product.ToResponse<Product_Res>());
+        if (product is null)
+        {
+            return DataResponse<Product_Res>.Failure(404, "상품을 찾을 수 없습니다.");
+        }
+
+        var response = product.ToResponse<Product_Res>()!;
+        response.Processes = await _productProcessService.GetByProductIdAsync(productId, cancellationToken);
+        return DataResponse<Product_Res>.Success(item: response);
     }
 
     public async Task<DataResponse<Product_Image_Res>> GetProductImagesAsync(Product_Req request, CancellationToken cancellationToken = default)
@@ -165,28 +175,53 @@ public sealed class ProductService : IProductService
             return DataResponse<Product_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
         }
 
+        var validationMessage = await _productProcessService.ValidateRequestAsync(
+            request.UsesProcess, request.Processes, cancellationToken);
+        if (validationMessage is not null)
+        {
+            return DataResponse<Product_Res>.Failure(400, validationMessage);
+        }
+
         var product = request.ToEntity<Product>();
         if (product is null)
-            return DataResponse<Product_Res>.Failure(400, "상품 정보를 생성할 수 없습니다.");
-
-        product.CreatedBy = user.CompanyUserId;
-        product.UpdatedBy = null;
-        _dbContext.Products.Add(product);
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        await _dbContext.MasterDataChangeHistories.AddAsync(new MasterDataChangeHistory
         {
-            Category = "product",
-            SourceId = product.ProductId,
-            ChangeType = "created",
-            ChangedBy = _authenticatedUserService.GetUser()?.UserName ?? "system",
-            ChangedAt = DateTimeOffset.UtcNow,
-            AfterData = JsonSerializer.SerializeToDocument(product, JsonSerializationOptions.CamelCase)
-        }, cancellationToken);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            return DataResponse<Product_Res>.Failure(400, "상품 정보를 생성할 수 없습니다.");
+        }
 
-        return DataResponse<Product_Res>.Success(product.ToResponse<Product_Res>(), responseCode: 201, message: "상품이 생성되었습니다.");
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            product.CreatedBy = user.CompanyUserId;
+            product.UpdatedBy = null;
+
+            await _dbContext.Products.AddAsync(product, cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            await _productProcessService.SyncAsync(
+                product.ProductId, request.UsesProcess ? request.Processes : null,
+                user.CompanyUserId, cancellationToken);
+
+            await _dbContext.MasterDataChangeHistories.AddAsync(new MasterDataChangeHistory
+            {
+                Category = "product",
+                SourceId = product.ProductId,
+                ChangeType = "created",
+                ChangedBy = user.UserName,
+                ChangedAt = DateTimeOffset.UtcNow,
+                AfterData = JsonSerializer.SerializeToDocument(product, JsonSerializationOptions.CamelCase)
+            }, cancellationToken);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            var response = product.ToResponse<Product_Res>()!;
+            response.Processes = await _productProcessService.GetByProductIdAsync(product.ProductId, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return DataResponse<Product_Res>.Success(response, responseCode: 201, message: "상품이 생성되었습니다.");
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 
     public async Task<DataResponse<Product_Res>> UpdateAsync(int productId, Product_Req request, CancellationToken cancellationToken = default)
@@ -197,40 +232,68 @@ public sealed class ProductService : IProductService
             return DataResponse<Product_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
         }
 
-        var existingProduct = await _dbContext.Products
-                                              .SingleOrDefaultAsync(current => current.ProductId == productId, cancellationToken);
-
-        if (existingProduct is null)
+        var validationMessage = await _productProcessService.ValidateRequestAsync(request.UsesProcess, request.Processes, cancellationToken);
+        if (validationMessage is not null)
         {
-            return DataResponse<Product_Res>.Failure(404, "상품을 찾을 수 없습니다.");
+            return DataResponse<Product_Res>.Failure(400, validationMessage);
         }
 
         var product = request.ToEntity<Product>();
         if (product is null)
-            return DataResponse<Product_Res>.Failure(400, "상품 정보를 수정할 수 없습니다.");
-        
-        var beforeData = JsonSerializer.SerializeToDocument(existingProduct, JsonSerializationOptions.CamelCase);
-        var createdBy = existingProduct.CreatedBy;
-        EntityMapper.Map(existingProduct, product);
-        existingProduct.CreatedBy = createdBy;
-        existingProduct.UpdatedBy = user.CompanyUserId;
-        existingProduct.UpdatedAt = DateTimeOffset.UtcNow;
-
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        await _dbContext.MasterDataChangeHistories.AddAsync(new MasterDataChangeHistory
         {
-            Category = "product",
-            SourceId = existingProduct.ProductId,
-            ChangeType = "updated",
-            ChangedBy = _authenticatedUserService.GetUser()?.UserName ?? "system",
-            ChangedAt = DateTimeOffset.UtcNow,
-            BeforeData = beforeData,
-            AfterData = JsonSerializer.SerializeToDocument(existingProduct, JsonSerializationOptions.CamelCase)
-        }, cancellationToken);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+            return DataResponse<Product_Res>.Failure(400, "상품 정보를 수정할 수 없습니다.");
+        }
 
-        return DataResponse<Product_Res>.Success(existingProduct.ToResponse<Product_Res>(), message: "상품이 수정되었습니다.");
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var existingProduct = await _dbContext.Products
+                                                  .SingleOrDefaultAsync(current => current.ProductId == productId, cancellationToken);
+            if (existingProduct is null)
+            {
+                return DataResponse<Product_Res>.Failure(404, "상품을 찾을 수 없습니다.");
+            }
+
+            var beforeData = JsonSerializer.SerializeToDocument(existingProduct, JsonSerializationOptions.CamelCase);
+            var createdBy = existingProduct.CreatedBy;
+
+            EntityMapper.Map(existingProduct, product);
+
+            existingProduct.CreatedBy = createdBy;
+            existingProduct.UpdatedBy = user.CompanyUserId;
+            existingProduct.UpdatedAt = DateTimeOffset.UtcNow;
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            await _productProcessService.SyncAsync(
+                productId, request.UsesProcess ? request.Processes : null,
+                user.CompanyUserId, cancellationToken);
+
+            await _dbContext.MasterDataChangeHistories.AddAsync(new MasterDataChangeHistory
+            {
+                Category = "product",
+                SourceId = existingProduct.ProductId,
+                ChangeType = "updated",
+                ChangedBy = user.UserName,
+                ChangedAt = DateTimeOffset.UtcNow,
+                BeforeData = beforeData,
+                AfterData = JsonSerializer.SerializeToDocument(existingProduct, JsonSerializationOptions.CamelCase)
+            }, cancellationToken);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            var response = existingProduct.ToResponse<Product_Res>()!;
+            response.Processes = await _productProcessService.GetByProductIdAsync(productId, cancellationToken);
+            
+            await transaction.CommitAsync(cancellationToken);
+
+            return DataResponse<Product_Res>.Success(response, message: "상품이 수정되었습니다.");
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 
     public async Task<DataResponse<Product_Res>> DeleteAsync(int productId, CancellationToken cancellationToken = default)
@@ -241,16 +304,29 @@ public sealed class ProductService : IProductService
             return DataResponse<Product_Res>.Failure(401, "유저 정보가 올바르지 않습니다.");
         }
 
-        var product = await _dbContext.Products.SingleOrDefaultAsync(current => current.ProductId == productId, cancellationToken);
-
-        if (product is null)
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
         {
-            return DataResponse<Product_Res>.Failure(404, "상품을 찾을 수 없습니다.");
+            var product = await _dbContext.Products.SingleOrDefaultAsync(current => current.ProductId == productId, cancellationToken);
+            if (product is null)
+            {
+                return DataResponse<Product_Res>.Failure(404, "상품을 찾을 수 없습니다.");
+            }
+
+            await _productProcessService.RemoveByProductIdAsync(productId, cancellationToken);
+
+            _dbContext.Products.Remove(product);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return DataResponse<Product_Res>.Success(message: "상품이 삭제되었습니다.");
         }
-
-        _dbContext.Products.Remove(product);
-        await _dbContext.SaveChangesAsync(cancellationToken);
-
-        return DataResponse<Product_Res>.Success(message: "상품이 삭제되었습니다.");
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 }

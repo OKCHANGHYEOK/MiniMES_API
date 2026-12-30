@@ -29,6 +29,7 @@ public class ProductModelBuilder : IEntityModelBuilder
             entity.Property(product => product.ProductWeight).HasPrecision(10, 2);
             entity.Property(product => product.ProductUnitCost).HasPrecision(15, 2);
             entity.Property(product => product.ProductImage).HasColumnType("bytea");
+            entity.Property(product => product.UsesProcess).HasDefaultValue(false).IsRequired();
             entity.Property(product => product.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP").IsRequired();
             entity.Property(product => product.IsActive)
                   .HasDefaultValue(true)
