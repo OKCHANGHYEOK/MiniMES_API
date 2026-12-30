@@ -2,7 +2,7 @@ namespace MiniMES_API.DTOs;
 
 public sealed class MasterDataDTO
 {
-    public int ProductsCount { get; set; }
-    public int ProductTypesCount { get; set; }
-    public int ProcessesCount { get; set; }
+    public long TotalCount { get; set; }
+    public string Category { get; set; } = string.Empty;
+    public string CategoryName { get; set; } = string.Empty;
 }
